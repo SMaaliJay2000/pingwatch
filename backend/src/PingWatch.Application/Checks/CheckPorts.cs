@@ -11,6 +11,9 @@ public interface ICheckStore
     /// </summary>
     Task<IReadOnlyList<CheckJob>> ClaimDueAsync(int limit, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Sets when a monitor that couldn't be checked is tried again. Paused ones are left alone.</summary>
+    Task DeferAsync(Guid monitorId, DateTimeOffset until, CancellationToken cancellationToken);
+
     /// <summary>Runs the action in a transaction with the monitor's row locked.</summary>
     Task<T> WithMonitorLockAsync<T>(
         Guid monitorId, Func<UptimeMonitor?, Task<T>> action, CancellationToken cancellationToken);

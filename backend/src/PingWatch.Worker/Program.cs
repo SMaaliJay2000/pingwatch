@@ -18,11 +18,19 @@ builder.Services.AddOptions<WorkerOptions>()
     .Validate(o => o.Concurrency is >= 1 and <= 1000, "Worker:Concurrency must be between 1 and 1000.")
     .ValidateOnStart();
 
+builder.Services.AddOptions<CheckLimitOptions>()
+    .BindConfiguration(CheckLimitOptions.Section)
+    .Validate(
+        o => o.PerHostPerMinute >= 1 && o.PerAddressPerMinute >= 1,
+        "CheckLimits values must be at least 1.")
+    .ValidateOnStart();
+
 builder.Services.AddSingleton(provider => Channel.CreateBounded<CheckJob>(
     provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<WorkerOptions>>().Value.Concurrency));
 builder.Services.AddSingleton<SchedulerHealth>();
 builder.Services.AddSingleton<IDomainEventPublisher, LoggingEventPublisher>();
 builder.Services.AddScoped<CheckResultProcessor>();
+builder.Services.AddScoped<CheckExecutor>();
 builder.Services.AddScoped<RollupJob>();
 
 builder.Services.AddHostedService<RollupService>();

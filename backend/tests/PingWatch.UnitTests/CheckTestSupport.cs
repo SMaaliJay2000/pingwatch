@@ -52,12 +52,17 @@ internal static class CheckTestSupport
         !address.Equals(IPAddress.Loopback) && SsrfGuard.IsBlockedAddress(address);
 
     /// <summary>The production registrations with only the guard swapped.</summary>
-    public static ServiceProvider Engine(SsrfGuard guard)
+    public static ServiceProvider Engine(SsrfGuard guard, Action<CheckLimitOptions>? limits = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddCheckEngine();
         services.AddSingleton(guard);
+        if (limits is not null)
+        {
+            services.Configure(limits);
+        }
+
         return services.BuildServiceProvider();
     }
 

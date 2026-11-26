@@ -9,7 +9,7 @@ using PingWatch.Domain;
 
 namespace PingWatch.Infrastructure.Checks;
 
-public sealed class TcpCheckRunner(SsrfGuard guard) : ICheckRunner
+public sealed class TcpCheckRunner(CheckConnector connector) : ICheckRunner
 {
     public MonitorType Type => MonitorType.Tcp;
 
@@ -21,7 +21,7 @@ public sealed class TcpCheckRunner(SsrfGuard guard) : ICheckRunner
 
         try
         {
-            using var socket = await guard.ConnectAsync(job.Host!, job.Port!.Value, timeout.Token);
+            using var socket = await connector.ConnectAsync(job.Host!, job.Port!.Value, timeout.Token);
             return new CheckRunResult(true, ResponseMs: (int)watch.ElapsedMilliseconds);
         }
         catch (Exception) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -35,7 +35,7 @@ public sealed class TcpCheckRunner(SsrfGuard guard) : ICheckRunner
     }
 }
 
-public sealed class SslCheckRunner(SsrfGuard guard, TimeProvider time) : ICheckRunner
+public sealed class SslCheckRunner(CheckConnector connector, TimeProvider time) : ICheckRunner
 {
     public MonitorType Type => MonitorType.Ssl;
 
@@ -47,7 +47,7 @@ public sealed class SslCheckRunner(SsrfGuard guard, TimeProvider time) : ICheckR
 
         try
         {
-            var socket = await guard.ConnectAsync(job.Host!, job.Port ?? 443, timeout.Token);
+            var socket = await connector.ConnectAsync(job.Host!, job.Port ?? 443, timeout.Token);
             await using var network = new NetworkStream(socket, ownsSocket: true);
             await using var tls = new SslStream(network);
 

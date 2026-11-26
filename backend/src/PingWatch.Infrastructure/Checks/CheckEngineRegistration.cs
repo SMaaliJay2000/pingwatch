@@ -11,12 +11,15 @@ public static class CheckEngineRegistration
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IDnsResolver, SystemDnsResolver>();
         services.AddSingleton(provider => new SsrfGuard(provider.GetRequiredService<IDnsResolver>()));
+        services.AddOptions<CheckLimitOptions>();
+        services.AddSingleton<TargetRateLimiter>();
+        services.AddSingleton<CheckConnector>();
 
         // Each check sets its own timeout. The factory's loggers are off: URLs can contain secrets.
         services
             .AddHttpClient(HttpCheckRunner.ClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(
-                provider => CheckHttpHandler.Create(provider.GetRequiredService<SsrfGuard>()))
+                provider => CheckHttpHandler.Create(provider.GetRequiredService<CheckConnector>()))
             .RemoveAllLoggers();
 
         services.AddTransient<ICheckRunner, HttpCheckRunner>();
