@@ -167,6 +167,10 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_verified");
 
+                    b.Property<bool>("SendReminders")
+                        .HasColumnType("boolean")
+                        .HasColumnName("send_reminders");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -183,6 +187,97 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_alert_channels_account_id");
 
                     b.ToTable("alert_channels", (string)null);
+                });
+
+            modelBuilder.Entity("PingWatch.Domain.AlertDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("ChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("channel_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DedupeKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("dedupe_key");
+
+                    b.Property<Guid?>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("LeasedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("leased_until");
+
+                    b.Property<Guid>("MonitorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("monitor_id");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<int?>("SslDaysLeft")
+                        .HasColumnType("integer")
+                        .HasColumnName("ssl_days_left");
+
+                    b.Property<DateTimeOffset?>("SslExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ssl_expires_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alert_queue");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("ix_alert_queue_pending")
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("ChannelId", "AccountId")
+                        .HasDatabaseName("ix_alert_queue_channel_id_account_id");
+
+                    b.HasIndex("ChannelId", "DedupeKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_alert_queue_channel_id_dedupe_key");
+
+                    b.HasIndex("IncidentId", "AccountId")
+                        .HasDatabaseName("ix_alert_queue_incident_id_account_id");
+
+                    b.HasIndex("IncidentId", "ChannelId")
+                        .HasDatabaseName("ix_alert_queue_incident_id_channel_id");
+
+                    b.HasIndex("MonitorId", "AccountId")
+                        .HasDatabaseName("ix_alert_queue_monitor_id_account_id");
+
+                    b.ToTable("alert_queue", (string)null);
                 });
 
             modelBuilder.Entity("PingWatch.Domain.AlertLogEntry", b =>
@@ -802,6 +897,32 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_alert_channels_accounts_account_id");
+                });
+
+            modelBuilder.Entity("PingWatch.Domain.AlertDelivery", b =>
+                {
+                    b.HasOne("PingWatch.Domain.AlertChannel", null)
+                        .WithMany()
+                        .HasForeignKey("ChannelId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_alert_queue_alert_channels_channel_id_account_id");
+
+                    b.HasOne("PingWatch.Domain.Incident", null)
+                        .WithMany()
+                        .HasForeignKey("IncidentId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_alert_queue_incidents_incident_id_account_id");
+
+                    b.HasOne("PingWatch.Domain.UptimeMonitor", null)
+                        .WithMany()
+                        .HasForeignKey("MonitorId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_alert_queue_monitors_monitor_id_account_id");
                 });
 
             modelBuilder.Entity("PingWatch.Domain.AlertLogEntry", b =>

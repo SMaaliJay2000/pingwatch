@@ -7,6 +7,8 @@ using PingWatch.Application.Auth;
 using PingWatch.Infrastructure;
 using PingWatch.Infrastructure.Email;
 using PingWatch.Application.Monitors;
+using PingWatch.Application.Alerts;
+using PingWatch.Infrastructure.Alerts;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,13 +23,18 @@ var smtp = builder.Configuration.GetSection("Smtp").Get<SmtpOptions>()
 builder.Services.AddPingWatchAuth(builder.Configuration);
 builder.Services.AddInfrastructure(connectionString)
     .AddAccountServices()
-    .AddSmtpEmail(smtp);
+    .AddSmtpEmail(smtp)
+    // The API sends test alerts itself, and encrypts the settings the worker reads.
+    .AddAlertSenders()
+    .AddChannelProtection(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Services.AddSingleton(new AuthLinkOptions(appBaseUrl));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<MonitorService>();
 builder.Services.AddScoped<MonitorReportService>();
+builder.Services.AddScoped<ChannelService>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services
     .AddControllers(options => options.Filters.Add<ApiExceptionFilter>())
@@ -42,8 +49,9 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseRateLimiter();
 app.UseAuthentication();
+// After authentication, so a limit can be per account.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

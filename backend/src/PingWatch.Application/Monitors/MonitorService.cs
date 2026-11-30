@@ -1,5 +1,6 @@
 using FluentValidation;
 using PingWatch.Application.Accounts;
+using PingWatch.Application.Alerts;
 using PingWatch.Domain;
 
 namespace PingWatch.Application.Monitors;
@@ -8,14 +9,17 @@ public sealed class MonitorService(
     IMonitorStore monitors,
     IMonitorHistory history,
     IAccountReader accounts,
+    ChannelService channels,
     ITenantContext tenant)
 {
     public async Task<IReadOnlyList<MonitorResponse>> ListAsync(CancellationToken cancellationToken)
     {
         var all = await monitors.ListAsync(cancellationToken);
-        var totals = await Last24HoursAsync([.. all.Select(m => m.Id)], cancellationToken);
+        Guid[] ids = [.. all.Select(m => m.Id)];
+        var totals = await Last24HoursAsync(ids, cancellationToken);
+        var links = await monitors.ChannelIdsAsync(ids, cancellationToken);
 
-        return [.. all.Select(m => ToResponse(m, totals.GetValueOrDefault(m.Id)))];
+        return [.. all.Select(m => ToResponse(m, totals.GetValueOrDefault(m.Id), [.. links[m.Id]]))];
     }
 
     public async Task<MonitorResponse?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -40,12 +44,17 @@ public sealed class MonitorService(
                     throw new PlanLimitException($"Your plan allows {limits.MaxMonitors} monitors.");
                 }
 
+                var channelIds = request.ChannelIds is null
+                    ? await channels.DefaultChannelIdsAsync(cancellationToken)
+                    : await channels.RequireOwnAsync(request.ChannelIds, cancellationToken);
+
                 var monitor = new UptimeMonitor { AccountId = accountId, Name = "" };
                 Apply(monitor, request);
                 monitors.Add(monitor);
+                await monitors.SetChannelsAsync(monitor, channelIds, cancellationToken);
                 await monitors.SaveAsync(cancellationToken);
 
-                return ToResponse(monitor, null);
+                return ToResponse(monitor, null, channelIds);
             },
             cancellationToken);
     }
@@ -60,6 +69,12 @@ public sealed class MonitorService(
         if (monitor is null)
         {
             return null;
+        }
+
+        if (request.ChannelIds is not null)
+        {
+            var channelIds = await channels.RequireOwnAsync(request.ChannelIds, cancellationToken);
+            await monitors.SetChannelsAsync(monitor, channelIds, cancellationToken);
         }
 
         var oldTarget = (monitor.Type, monitor.Url, monitor.Host, monitor.Port);
@@ -162,13 +177,17 @@ public sealed class MonitorService(
     private async Task<MonitorResponse> ToResponseAsync(UptimeMonitor monitor, CancellationToken cancellationToken)
     {
         var totals = await Last24HoursAsync([monitor.Id], cancellationToken);
-        return ToResponse(monitor, totals.GetValueOrDefault(monitor.Id));
+        var links = await monitors.ChannelIdsAsync([monitor.Id], cancellationToken);
+
+        return ToResponse(monitor, totals.GetValueOrDefault(monitor.Id), [.. links[monitor.Id]]);
     }
 
-    private static MonitorResponse ToResponse(UptimeMonitor m, CheckTotals? last24Hours) => new(
+    private static MonitorResponse ToResponse(
+        UptimeMonitor m, CheckTotals? last24Hours, IReadOnlyList<Guid> channelIds) => new(
         m.Id, m.Name, m.Type, m.Url, m.Host, m.Port, m.Method, m.ExpectedStatus, m.Keyword, m.KeywordMode,
         m.TimeoutMs, m.IntervalSec, m.Status, m.LastCheckedAt, m.CreatedAt,
-        last24Hours is null ? null : Uptime.Percent(last24Hours.Checks, last24Hours.Failures));
+        last24Hours is null ? null : Uptime.Percent(last24Hours.Checks, last24Hours.Failures),
+        channelIds);
 
     // The request is already validated. Fields that don't belong to the type are cleared.
     private static void Apply(UptimeMonitor monitor, MonitorRequest request)

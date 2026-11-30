@@ -18,6 +18,14 @@ public interface IMonitorStore
     Task<Incident?> FindOpenIncidentAsync(Guid monitorId, CancellationToken cancellationToken);
 
     void Add(UptimeMonitor monitor);
+    
+    /// <summary>The channels each monitor alerts.</summary>
+    Task<ILookup<Guid, Guid>> ChannelIdsAsync(
+        IReadOnlyCollection<Guid> monitorIds, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the monitor's channels. Stored by <see cref="SaveAsync"/>.</summary>
+    Task SetChannelsAsync(
+        UptimeMonitor monitor, IReadOnlyCollection<Guid> channelIds, CancellationToken cancellationToken);
 
     /// <summary>Deletes the monitor and, through the database, its history.</summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken);

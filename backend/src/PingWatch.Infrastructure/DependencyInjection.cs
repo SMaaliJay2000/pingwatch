@@ -11,6 +11,8 @@ using PingWatch.Infrastructure.Email;
 using PingWatch.Infrastructure.Persistence;
 using PingWatch.Application.Monitors;
 using PingWatch.Infrastructure.Monitors;
+using PingWatch.Application.Alerts;
+using PingWatch.Infrastructure.Alerts;
 
 namespace PingWatch.Infrastructure;
 
@@ -36,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<IAccountReader, AccountReader>();
         services.AddScoped<IMonitorStore, MonitorStore>();
         services.AddScoped<IMonitorHistory, MonitorHistory>();
+        services.AddScoped<IChannelStore, ChannelStore>();
+        services.AddSingleton<IConfirmationThrottle, ConfirmationThrottle>();
 
         return services;
     }

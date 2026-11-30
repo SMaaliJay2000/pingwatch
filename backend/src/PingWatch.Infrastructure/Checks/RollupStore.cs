@@ -75,6 +75,11 @@ internal sealed partial class RollupStore(PingWatchDbContext db) : IRollupStore
     public Task<int> PurgeExpiredRefreshTokensAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
         db.RefreshTokens.Where(t => t.ExpiresAt < now).ExecuteDeleteAsync(cancellationToken);
 
+    public Task<int> PurgeFinishedAlertsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
+        db.AlertQueue.IgnoreQueryFilters()
+            .Where(d => d.Status != DeliveryStatus.Pending && d.CreatedAt < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+
     // Months that even the longest plan no longer keeps are dropped whole.
     private async Task DropExpiredPartitionsAsync(DateOnly oldestKept, CancellationToken cancellationToken)
     {

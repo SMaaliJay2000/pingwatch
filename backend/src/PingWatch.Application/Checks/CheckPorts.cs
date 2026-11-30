@@ -40,6 +40,9 @@ public interface IRollupStore
     Task<int> PurgeRawResultsAsync(DateOnly today, CancellationToken cancellationToken);
 
     Task<int> PurgeExpiredRefreshTokensAsync(DateTimeOffset now, CancellationToken cancellationToken);
+    
+    /// <summary>Removes finished entries of the alert queue made before the cutoff. alert_log is kept.</summary>
+    Task<int> PurgeFinishedAlertsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }
 
 public interface IDomainEventPublisher
