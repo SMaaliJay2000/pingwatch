@@ -2,23 +2,8 @@ import { TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { problemWith, typeNames } from "@/features/channels/channel-info";
 import type { Channel, Usage } from "@/lib/types";
-
-const typeNames = {
-  email: "Email",
-  webhook: "Webhook",
-  slack: "Slack",
-  discord: "Discord",
-};
-
-/** Why a channel gets nothing at the moment, if it doesn't. */
-function problemWith(channel: Channel, usage: Usage) {
-  if (!usage.alertChannels.includes(channel.type))
-    return "Not in your plan, so it gets no alerts.";
-  if (channel.type === "email" && !channel.isVerified)
-    return "Not confirmed yet, so it gets no alerts.";
-  return null;
-}
 
 type Props = {
   channels: Channel[];

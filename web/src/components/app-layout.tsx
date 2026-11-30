@@ -133,7 +133,7 @@ export function AppLayout() {
             </DropdownMenu>
           </div>
         </header>
-        <div className="mx-auto grid w-full max-w-5xl content-start gap-6 p-4 md:p-6">
+        <div className="grid w-full content-start gap-6 p-4 md:p-6">
           <ProblemAlert error={logOut.error} />
           <Outlet />
         </div>

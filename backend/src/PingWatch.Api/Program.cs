@@ -9,6 +9,8 @@ using PingWatch.Infrastructure.Email;
 using PingWatch.Application.Monitors;
 using PingWatch.Application.Alerts;
 using PingWatch.Infrastructure.Alerts;
+using PingWatch.Api.Controllers;
+using PingWatch.Application.StatusPages;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +36,8 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<MonitorService>();
 builder.Services.AddScoped<MonitorReportService>();
 builder.Services.AddScoped<ChannelService>();
+builder.Services.AddScoped<StatusPageService>();
+builder.Services.AddScoped<PublicStatusService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services
@@ -52,6 +56,11 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()
     .AllowCredentials()));
 
+// One entry per page, whatever query string is added, so a visitor can't skip the cache.
+builder.Services.AddOutputCache(options => options.AddPolicy(PublicStatusController.CachePolicy, policy => policy
+    .Expire(TimeSpan.FromSeconds(30))
+    .SetVaryByQuery(Array.Empty<string>())));
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -65,6 +74,8 @@ app.UseAuthentication();
 // After authentication, so a limit can be per account.
 app.UseRateLimiter();
 app.UseAuthorization();
+// After CORS and authorization, as the middleware requires.
+app.UseOutputCache();
 
 if (app.Environment.IsDevelopment())
 {

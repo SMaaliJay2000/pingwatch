@@ -28,9 +28,15 @@ const intervals = [
   30, 60, 120, 300, 600, 900, 1800, 3600, 21_600, 43_200, 86_400,
 ];
 
-type Props = { monitor?: Monitor; channels: Channel[]; usage: Usage };
+type Props = {
+  monitor?: Monitor;
+  channels: Channel[];
+  usage: Usage;
+  /** The plan has no room for another monitor. The page says why. */
+  atLimit?: boolean;
+};
 
-export function MonitorForm({ monitor, channels, usage }: Props) {
+export function MonitorForm({ monitor, channels, usage, atLimit }: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const form = useForm({
@@ -272,7 +278,7 @@ export function MonitorForm({ monitor, channels, usage }: Props) {
       <ProblemAlert error={save.error} />
 
       <div className="flex gap-2">
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending || atLimit}>
           {save.isPending
             ? "Saving…"
             : monitor

@@ -45,6 +45,7 @@ export type Account = { id: string; name: string; plan: PlanTier };
 export type Usage = {
   plan: PlanTier;
   monitors: { used: number; limit: number };
+  statusPages: { used: number; limit: number };
   minIntervalSec: number;
   alertChannels: string[];
 };
@@ -72,6 +73,49 @@ export type Incident = {
   resolvedAt: string | null;
   cause: string;
   durationSec: number | null;
+};
+
+export type StatusPageMonitor = {
+  monitorId: string;
+  displayName: string | null;
+};
+
+export type StatusPage = {
+  id: string;
+  slug: string;
+  title: string;
+  logoUrl: string | null;
+  isPublic: boolean;
+  /** In the order the page shows them. */
+  monitors: StatusPageMonitor[];
+};
+
+export type OverallStatus =
+  | "unknown"
+  | "operational"
+  | "partial_outage"
+  | "major_outage";
+
+export type PublicStatus = {
+  title: string;
+  logoUrl: string | null;
+  overall: OverallStatus;
+  updatedAt: string;
+  /** The UTC date of the first entry in each monitor's days, as yyyy-mm-dd. */
+  firstDay: string;
+  monitors: {
+    name: string;
+    status: MonitorStatus;
+    uptime90d: number | null;
+    /** Uptime of each day, oldest first. Null means no checks that day. */
+    days: (number | null)[];
+  }[];
+  incidents: {
+    monitorName: string;
+    startedAt: string;
+    resolvedAt: string | null;
+    durationSec: number | null;
+  }[];
 };
 
 export type Stats = {

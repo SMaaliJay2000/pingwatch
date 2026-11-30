@@ -39,6 +39,11 @@ export async function api<T>(
 export const publicAuthPost = (path: string, body: unknown) =>
   authPost(path, body);
 
+/** A read that needs no account, such as a public status page. */
+export async function publicGet<T>(path: string): Promise<T> {
+  return (await http.get<T>(path)).data;
+}
+
 export async function publicPost(path: string, body: unknown): Promise<void> {
   await http.post(path, body);
 }

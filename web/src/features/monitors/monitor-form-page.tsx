@@ -11,23 +11,37 @@ export function MonitorFormPage() {
   const usage = useUsage();
 
   // The form takes its starting values once, so everything must be here first.
-  const failed = (id && !monitor.data && monitor.error) || (!channels.data && channels.error) || (!usage.data && usage.error);
+  const failed =
+    (id && !monitor.data && monitor.error) ||
+    (!channels.data && channels.error) ||
+    (!usage.data && usage.error);
   if (failed) return <ProblemAlert error={failed} />;
   if (!channels.data || !usage.data || (id && !monitor.data)) {
     return <Skeleton className="h-96 w-full max-w-xl" aria-label="Loading" />;
   }
 
   const { used, limit } = usage.data.monitors;
+  const atLimit = !id && used >= limit;
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{id ? "Edit monitor" : "New monitor"}</h1>
-      {!id && used >= limit && (
+      <h1 className="text-2xl font-semibold">
+        {id ? "Edit monitor" : "New monitor"}
+      </h1>
+      {atLimit && (
         <div className="max-w-xl">
-          <UpgradePrompt message={`Your plan allows ${limit} monitors, and you have ${used}.`} />
+          <UpgradePrompt
+            message={`Your plan allows ${limit} monitors, and you have ${used}.`}
+          />
         </div>
       )}
-      <MonitorForm key={id ?? "new"} monitor={monitor.data} channels={channels.data} usage={usage.data} />
+      <MonitorForm
+        key={id ?? "new"}
+        monitor={monitor.data}
+        channels={channels.data}
+        usage={usage.data}
+        atLimit={atLimit}
+      />
     </>
   );
 }
