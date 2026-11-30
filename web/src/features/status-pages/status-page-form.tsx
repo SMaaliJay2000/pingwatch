@@ -15,6 +15,7 @@ import {
   statusPageSchema,
   toFormValues,
   toStatusPageRequest,
+  withoutPrefix,
   type StatusPageFormValues,
 } from "./status-page-schema";
 
@@ -80,14 +81,36 @@ export function StatusPageForm({ page, monitors, atLimit }: Props) {
         }
       >
         {(control) => (
-          <Input
-            {...control}
-            placeholder="acme"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            {...form.register("slug")}
-          />
+          <div className="flex">
+            {/* Hidden from screen readers: the hint below reads the whole link. */}
+            <span
+              aria-hidden="true"
+              className="flex items-center rounded-l-lg border border-r-0 border-input bg-muted px-2.5 text-sm text-muted-foreground"
+            >
+              /s/
+            </span>
+            <Input
+              {...control}
+              className="rounded-l-none"
+              placeholder="acme"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              {...form.register("slug", {
+                // "/s/" is already there, so a typed or pasted one is removed.
+                onChange: (event) => {
+                  const typed = String(event.target.value);
+                  const rest = withoutPrefix(typed);
+                  if (rest === typed) return;
+                  // Changing the value here makes the form drop its own re-check,
+                  // so ask for one if an error is showing.
+                  form.setValue("slug", rest.replace(/\/+$/, ""), {
+                    shouldValidate: Boolean(errors.slug),
+                  });
+                },
+              })}
+            />
+          </div>
         )}
       </FormField>
 

@@ -4,7 +4,12 @@ import type { StatusPage } from "@/lib/types";
 
 const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-export const normalizeSlug = (slug: string) => slug.trim().toLowerCase();
+/** Cuts a typed "/s/", or the start of a pasted page link, off an address. */
+export const withoutPrefix = (text: string) =>
+  text.replace(/^(?:.*\/)?s\//i, "");
+
+export const normalizeSlug = (slug: string) =>
+  withoutPrefix(slug.trim()).replace(/\/+$/, "").toLowerCase();
 
 // The API checks everything again, including whether the address is free.
 export const statusPageSchema = z
