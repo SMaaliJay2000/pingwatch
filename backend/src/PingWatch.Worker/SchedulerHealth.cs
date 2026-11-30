@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using PingWatch.Application.Email;
 
 namespace PingWatch.Worker;
 
@@ -10,6 +11,7 @@ public sealed class SchedulerHealth(TimeProvider time)
     private readonly long _startedAt = time.GetUtcNow().UtcTicks;
     private long _lastCycleAt;
     private long _lastReportAt;
+    private int _alerted;
 
     public void RecordCycle() => Interlocked.Exchange(ref _lastCycleAt, time.GetUtcNow().UtcTicks);
 
@@ -23,6 +25,23 @@ public sealed class SchedulerHealth(TimeProvider time)
     }
 
     public bool IsReady => Interlocked.Read(ref _lastCycleAt) != 0 && SinceLastCycle <= StallThreshold;
+
+    /// <summary>
+    /// True once for each stall, when someone should be told. It asks again after
+    /// <see cref="AlertNotDelivered"/>.
+    /// </summary>
+    public bool TryClaimAlert()
+    {
+        if (SinceLastCycle <= StallThreshold)
+        {
+            Interlocked.Exchange(ref _alerted, 0);
+            return false;
+        }
+
+        return Interlocked.Exchange(ref _alerted, 1) == 0;
+    }
+
+    public void AlertNotDelivered() => Interlocked.Exchange(ref _alerted, 0);
 
     /// <summary>True when a stall should be logged: once it passes 60 s, then once a minute.</summary>
     public bool ShouldReportStall()
@@ -53,23 +72,54 @@ public sealed class SchedulerHealthCheck(SchedulerHealth health) : IHealthCheck
             : HealthCheckResult.Unhealthy("The scheduler has not completed a cycle recently."));
 }
 
-// Separate from the scheduler, so a hung scheduler can't silence its own alarm.
-// M5 or M9 can turn this log into an alert to the founder.
-internal sealed class SchedulerWatchdog(
-    SchedulerHealth health, TimeProvider time, ILogger<SchedulerWatchdog> logger) : BackgroundService
+public sealed record MonitoringOptions(string? AlertEmail);
+
+// Separate from the scheduler, so a hung scheduler can't silence its own alarm. It can't
+// report a worker that has stopped altogether: an outside monitor has to watch for that.
+public sealed class SchedulerWatchdog(
+    SchedulerHealth health, MonitoringOptions monitoring, IEmailSender email, TimeProvider time,
+    ILogger<SchedulerWatchdog> logger) : BackgroundService
 {
+    /// <summary>One look at the scheduler: log a stall, and email about a new one.</summary>
+    public async Task CheckAsync(CancellationToken cancellationToken)
+    {
+        if (health.ShouldReportStall())
+        {
+            logger.LogCritical(
+                "Heartbeat missed: the scheduler has not completed a cycle for {Seconds} s",
+                (int)health.SinceLastCycle.TotalSeconds);
+        }
+
+        if (string.IsNullOrWhiteSpace(monitoring.AlertEmail) || !health.TryClaimAlert())
+        {
+            return;
+        }
+
+        try
+        {
+            await email.SendAsync(
+                new EmailMessage(
+                    monitoring.AlertEmail,
+                    "PingWatch has stopped checking monitors",
+                    "The check scheduler has not completed a cycle for "
+                    + $"{(int)health.SinceLastCycle.TotalSeconds} seconds. Monitors are not being checked. "
+                    + "Look at the worker's logs."),
+                cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            health.AlertNotDelivered();
+            logger.LogError(exception, "Could not email the scheduler alert");
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10), time);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (health.ShouldReportStall())
-            {
-                logger.LogCritical(
-                    "Heartbeat missed: the scheduler has not completed a cycle for {Seconds} s",
-                    (int)health.SinceLastCycle.TotalSeconds);
-            }
+            await CheckAsync(stoppingToken);
         }
     }
 }

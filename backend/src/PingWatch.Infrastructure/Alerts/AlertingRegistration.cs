@@ -3,12 +3,18 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PingWatch.Application.Alerts;
 using PingWatch.Infrastructure.Checks;
+using System.Security.Cryptography.X509Certificates;
 
 namespace PingWatch.Infrastructure.Alerts;
 
 public static class AlertingRegistration
 {
     public const string KeysPathSetting = "DataProtection:KeysPath";
+
+    /// <summary>A PFX file with a private key, which encrypts the key files.</summary>
+    public const string CertificatePathSetting = "DataProtection:CertificatePath";
+
+    public const string CertificatePasswordSetting = "DataProtection:CertificatePassword";
 
     /// <summary>
     /// The API encrypts channel settings and the worker decrypts them, so both must use the same
@@ -30,6 +36,25 @@ public static class AlertingRegistration
             // Lost keys would make every saved channel unreadable, so refuse to start.
             throw new InvalidOperationException(
                 $"{KeysPathSetting} must name a folder that the API and worker share and that survives restarts.");
+        }
+
+        if (configuration[CertificatePathSetting] is { Length: > 0 } certificatePath)
+        {
+            if (!File.Exists(certificatePath))
+            {
+                throw new InvalidOperationException(
+                    $"{CertificatePathSetting}: there is no certificate file at {certificatePath}.");
+            }
+
+            var certificate = X509CertificateLoader.LoadPkcs12FromFile(
+                certificatePath, configuration[CertificatePasswordSetting]);
+            protection.ProtectKeysWithCertificate(certificate);
+        }
+        else if (!isDevelopment)
+        {
+            // Without it, anyone who can read the key folder can decrypt every saved channel.
+            throw new InvalidOperationException(
+                $"{CertificatePathSetting} must name a certificate (PFX file) that encrypts the keys.");
         }
 
         services.AddSingleton<IChannelProtector, ChannelProtector>();

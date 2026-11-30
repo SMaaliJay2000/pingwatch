@@ -13,8 +13,12 @@ using PingWatch.Api.Controllers;
 using PingWatch.Application.StatusPages;
 using PingWatch.Application.Billing;
 using PingWatch.Infrastructure.Billing;
+using PingWatch.Infrastructure.Hosting;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddPingWatchLogging("api");
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
@@ -68,18 +72,33 @@ builder.Services.AddOutputCache(options => options.AddPolicy(PublicStatusControl
 
 builder.Services.AddOpenApi();
 
+builder.Services.AddHealthChecks().AddDatabaseCheck();
+
 var app = builder.Build();
 
+if (app.Configuration.GetValue<bool>(DatabaseHosting.MigrateOnStartupSetting))
+{
+    await app.Services.MigrateDatabaseAsync();
+}
+
+// First, so that everything after it sees the visitor's address, not the proxy's.
+app.UseTrustedProxy(app.Configuration);
+
+app.UsePingWatchRequestLogging();
+
 app.UseExceptionHandler();
+
 app.UseStatusCodePages();
 
 // Before authentication and rate limiting: preflights carry no token, and the web app
 // must be able to read a 401 or 429.
 app.UseCors();
+
 app.UseAuthentication();
 
 // After authentication, so a limit can be per account.
 app.UseRateLimiter();
+
 app.UseAuthorization();
 
 // After CORS and authorization, as the middleware requires.
@@ -91,6 +110,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+
+// Live: the process answers. Ready: it can also reach the database.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+
+app.MapHealthChecks("/health/ready").AllowAnonymous();
 
 app.Run();
 

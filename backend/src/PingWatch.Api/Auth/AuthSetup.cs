@@ -94,8 +94,8 @@ public static class AuthSetup
         return services;
     }
 
-    // ponytail: in-memory per instance. Behind Caddy, RemoteIpAddress is the proxy,
-    // so M9 must add forwarded headers or all users will share one limit.
+    // In-memory per instance. Behind a proxy, set ReverseProxy:Address so that
+    // RemoteIpAddress is the visitor's, or all visitors share one limit.
     private static RateLimitPartition<string> PerIpPerMinute(HttpContext context, int permits) =>
         PerMinute(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", permits);
 

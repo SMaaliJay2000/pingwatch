@@ -35,3 +35,91 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  # Builds the production images and pushes them to GitHub's registry.
+  images:
+    needs: [backend, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: api
+            context: backend
+            dockerfile: backend/src/PingWatch.Api/Dockerfile
+          - name: worker
+            context: backend
+            dockerfile: backend/src/PingWatch.Worker/Dockerfile
+          - name: web
+            context: web
+            dockerfile: web/Dockerfile
+          - name: backup
+            context: deploy/backup
+            dockerfile: deploy/backup/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+      # Image names must be lowercase, and a GitHub owner name may not be.
+      - id: owner
+        run: echo "name=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.name }}/pingwatch-${{ matrix.name }}:${{ github.sha }}
+            ghcr.io/${{ steps.owner.outputs.name }}/pingwatch-${{ matrix.name }}:latest
+          # Paddle's client-side token is public by design, so it is a variable, not a secret.
+          build-args: ${{ matrix.name == 'web' && format('VITE_PADDLE_CLIENT_TOKEN={0}', vars.VITE_PADDLE_CLIENT_TOKEN) || '' }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: images
+    # Off until there is a server: set the repository variable DEPLOY_ENABLED to "true".
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    # One deployment at a time, and never cut one off half way.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/pingwatch' }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          # The server's host key, so the connection can't be silently intercepted.
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Copy the Compose file
+        run: scp -i ~/.ssh/deploy docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+      - name: Pull and start
+        # The second "up" fails the job if the app doesn't come up healthy. It leaves out
+        # the backup, whose first health check comes minutes later.
+        run: |
+          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "set -e
+          cd '$DEPLOY_PATH'
+          export IMAGE_TAG='$IMAGE_TAG'
+          docker compose -f docker-compose.prod.yml pull
+          docker compose -f docker-compose.prod.yml up -d --no-build
+          docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 300 api worker web
+          docker image prune -f"

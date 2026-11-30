@@ -306,16 +306,31 @@ public class ChannelProtectorTests : IDisposable
         add.Should().Throw<InvalidOperationException>().WithMessage("*DataProtection:KeysPath*");
     }
 
-    private static IChannelProtector Protector(ServiceProvider services) =>
-        services.GetRequiredService<IChannelProtector>();
-
-    private ServiceProvider Services()
+    [Fact]
+    public void Outside_development_a_certificate_is_required()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [AlertingRegistration.KeysPathSetting] = _keys.FullName,
             })
+            .Build();
+
+        var add = () => new ServiceCollection().AddChannelProtection(configuration, isDevelopment: false);
+
+        add.Should().Throw<InvalidOperationException>().WithMessage("*DataProtection:CertificatePath*");
+    }
+
+    private static IChannelProtector Protector(ServiceProvider services) =>
+        services.GetRequiredService<IChannelProtector>();
+
+    // One certificate for the test, as the API and the worker share one.
+    private Dictionary<string, string?>? _settings;
+
+    private ServiceProvider Services()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(_settings ??= TestCertificate.KeySettings(_keys))
             .Build();
 
         return new ServiceCollection()

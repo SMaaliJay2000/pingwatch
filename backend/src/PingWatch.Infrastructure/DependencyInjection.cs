@@ -50,6 +50,7 @@ public static class DependencyInjection
 
     public static IServiceCollection AddSmtpEmail(this IServiceCollection services, SmtpOptions options)
     {
+        options.Validate();
         services.AddSingleton(options);
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
 

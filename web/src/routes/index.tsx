@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { AppLayout } from "@/components/app-layout";
 import { LoginPage } from "@/features/auth/login-page";
 import {
@@ -12,6 +12,12 @@ import { PayPage } from "@/features/billing/pay-page";
 import { ChannelsPage } from "@/features/channels/channels-page";
 import { VerifyChannelPage } from "@/features/channels/verify-channel-page";
 import { IncidentsPage } from "@/features/incidents/incidents-page";
+import { LandingPage } from "@/features/marketing/landing-page";
+import {
+  PrivacyPage,
+  RefundPage,
+  TermsPage,
+} from "@/features/marketing/policy-pages";
 import { DashboardPage } from "@/features/monitors/dashboard-page";
 import { MonitorFormPage } from "@/features/monitors/monitor-form-page";
 import { PublicStatusPage } from "@/features/status-pages/public-status-page";
@@ -21,7 +27,10 @@ import { RequireAuth } from "./require-auth";
 import { ComingSoonPage, NotFoundPage } from "./simple-pages";
 
 export const router = createBrowserRouter([
-  { path: "/", element: <Navigate to="/app" replace /> },
+  { path: "/", element: <LandingPage /> },
+  { path: "/privacy", element: <PrivacyPage /> },
+  { path: "/terms", element: <TermsPage /> },
+  { path: "/refunds", element: <RefundPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/login", element: <LoginPage /> },
   // Paddle's payment link. Public, because its emails send people here.
