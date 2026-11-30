@@ -95,7 +95,7 @@ export function PublicStatusPage() {
 
   if (!page) {
     return (
-      <main className="mx-auto grid w-full max-w-3xl gap-4 p-4">
+      <main className="grid w-full gap-4 p-4 md:p-6">
         {status.isPending ? (
           <Skeleton className="h-96 w-full" aria-label="Loading the status" />
         ) : (
@@ -117,7 +117,7 @@ function Status({ page, stale }: { page: PublicStatus; stale: boolean }) {
   const description = `Current status and 90 days of uptime for ${page.title}.`;
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6 p-4 md:py-8">
+    <div className="grid w-full gap-6 p-4 md:px-6 md:py-8">
       <meta name="description" content={description} />
       <meta property="og:title" content={`${page.title} status`} />
       <meta property="og:description" content={description} />
