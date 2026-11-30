@@ -5,6 +5,10 @@ namespace PingWatch.Application.Checks;
 public sealed class RollupJob(IRollupStore store, TimeProvider time, ILogger<RollupJob> logger)
 {
     private const int PartitionMonthsAhead = 3;
+    
+    // Longer than anything reads them: reminders look back an hour, and an SSL warning's key
+    // matters only during the 30 days before that certificate expires.
+    private static readonly TimeSpan FinishedAlertRetention = TimeSpan.FromDays(90);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -30,6 +34,7 @@ public sealed class RollupJob(IRollupStore store, TimeProvider time, ILogger<Rol
         var aggregated = await store.AggregateBeforeAsync(today, cancellationToken);
         var purged = await store.PurgeRawResultsAsync(today, cancellationToken);
         var tokens = await store.PurgeExpiredRefreshTokensAsync(now, cancellationToken);
+        await store.PurgeFinishedAlertsAsync(now - FinishedAlertRetention, cancellationToken);
 
         logger.LogInformation(
             "Rollup done: {Aggregated} daily rows written, {Purged} raw results and {Tokens} refresh tokens removed",

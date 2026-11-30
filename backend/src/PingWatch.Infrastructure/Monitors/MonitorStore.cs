@@ -29,6 +29,35 @@ internal sealed class MonitorStore(PingWatchDbContext db, ITenantContext tenant)
 
     public void Add(UptimeMonitor monitor) => db.Monitors.Add(monitor);
 
+    public async Task<ILookup<Guid, Guid>> ChannelIdsAsync(
+        IReadOnlyCollection<Guid> monitorIds, CancellationToken cancellationToken)
+    {
+        var links = await db.MonitorChannels.AsNoTracking()
+            .Where(l => monitorIds.Contains(l.MonitorId))
+            .OrderBy(l => l.ChannelId)
+            .ToListAsync(cancellationToken);
+
+        return links.ToLookup(l => l.MonitorId, l => l.ChannelId);
+    }
+
+    public async Task SetChannelsAsync(
+        UptimeMonitor monitor, IReadOnlyCollection<Guid> channelIds, CancellationToken cancellationToken)
+    {
+        var current = await db.MonitorChannels
+            .Where(l => l.MonitorId == monitor.Id)
+            .ToListAsync(cancellationToken);
+
+        db.MonitorChannels.RemoveRange(current.Where(l => !channelIds.Contains(l.ChannelId)));
+        db.MonitorChannels.AddRange(channelIds
+            .Except(current.Select(l => l.ChannelId))
+            .Select(id => new MonitorChannel
+            {
+                AccountId = monitor.AccountId,
+                MonitorId = monitor.Id,
+                ChannelId = id,
+            }));
+    }
+
     public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
         await db.Monitors.Where(m => m.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
 

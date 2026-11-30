@@ -17,7 +17,7 @@ public class PersistenceModelTests
             .Where(t => t.ClrType == typeof(Account) || typeof(ITenantOwned).IsAssignableFrom(t.ClrType))
             .ToList();
 
-        filtered.Should().HaveCount(10);
+        filtered.Should().HaveCount(11);
         filtered.Should().OnlyContain(t => t.GetQueryFilter() != null);
     }
 

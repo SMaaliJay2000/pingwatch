@@ -175,7 +175,10 @@ public class SsrfGuardTests
     [Fact]
     public void The_check_handler_cannot_be_routed_around_the_guard()
     {
-        using var handler = CheckHttpHandler.Create(new SsrfGuard(new FakeDns()));
+        using var limiter = new TargetRateLimiter(
+            Microsoft.Extensions.Options.Options.Create(new CheckLimitOptions()));
+        using var handler = CheckHttpHandler.Create(
+            new CheckConnector(new SsrfGuard(new FakeDns()), limiter));
 
         handler.UseProxy.Should().BeFalse();
         handler.AllowAutoRedirect.Should().BeFalse();

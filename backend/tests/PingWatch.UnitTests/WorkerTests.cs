@@ -101,13 +101,13 @@ public class WorkerTests
 
     private static RollupJob Job(IRollupStore store) =>
         new(store, new ManualTime(Start), NullLogger<RollupJob>.Instance);
+}
 
-    private sealed class ManualTime(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
+internal sealed class ManualTime(DateTimeOffset start) : TimeProvider
+{
+    private DateTimeOffset _now = start;
 
-        public override DateTimeOffset GetUtcNow() => _now;
+    public override DateTimeOffset GetUtcNow() => _now;
 
-        public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
-    }
+    public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
 }

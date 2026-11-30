@@ -27,6 +27,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private const string TestIpHeader = "X-Test-Ip";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
+    private readonly DirectoryInfo _keys = Directory.CreateTempSubdirectory("pingwatch-keys-");
 
     public FakeEmailSender Email { get; } = new();
 
@@ -52,6 +53,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await DisposeAsync();
         await _postgres.DisposeAsync();
+        _keys.Delete(recursive: true);
     }
 
     /// <summary>
@@ -78,6 +80,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting("App:BaseUrl", AppBaseUrl);
+        // Keeps test keys out of the developer's profile.
+        builder.UseSetting("DataProtection:KeysPath", _keys.FullName);
 
         builder.ConfigureTestServices(services =>
         {

@@ -52,12 +52,17 @@ internal static class CheckTestSupport
         !address.Equals(IPAddress.Loopback) && SsrfGuard.IsBlockedAddress(address);
 
     /// <summary>The production registrations with only the guard swapped.</summary>
-    public static ServiceProvider Engine(SsrfGuard guard)
+    public static ServiceProvider Engine(SsrfGuard guard, Action<CheckLimitOptions>? limits = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddCheckEngine();
         services.AddSingleton(guard);
+        if (limits is not null)
+        {
+            services.Configure(limits);
+        }
+
         return services.BuildServiceProvider();
     }
 
@@ -101,6 +106,8 @@ internal sealed record Reply(
     int Status = 200, string Body = "", string? Location = null, int DelayMs = 0, byte[]? RawBody = null,
     string[]? Headers = null);
 
+internal sealed record ReceivedRequest(string Line, IReadOnlyDictionary<string, string> Headers, string Body);
+
 /// <summary>A minimal HTTP server on 127.0.0.1 that records what it receives.</summary>
 internal sealed class TestHttpServer : IAsyncDisposable
 {
@@ -116,6 +123,9 @@ internal sealed class TestHttpServer : IAsyncDisposable
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
     public ConcurrentQueue<string> Requests { get; } = new();
+
+    /// <summary>The same requests with headers and body. Bodies must be ASCII.</summary>
+    public ConcurrentQueue<ReceivedRequest> Received { get; } = new();
 
     public string Url(string path = "/") => $"http://127.0.0.1:{Port}{path}";
 
@@ -149,11 +159,21 @@ internal sealed class TestHttpServer : IAsyncDisposable
             var stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
             var requestLine = await reader.ReadLineAsync(_stop.Token) ?? "";
-            while (!string.IsNullOrEmpty(await reader.ReadLineAsync(_stop.Token)))
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            while (await reader.ReadLineAsync(_stop.Token) is { Length: > 0 } line)
             {
+                var colon = line.IndexOf(':');
+                headers[line[..colon]] = line[(colon + 1)..].Trim();
+            }
+
+            var sent = new char[headers.TryGetValue("Content-Length", out var length) ? int.Parse(length) : 0];
+            if (sent.Length > 0)
+            {
+                await reader.ReadBlockAsync(sent, _stop.Token);
             }
 
             var parts = requestLine.Split(' ');
+            Received.Enqueue(new ReceivedRequest($"{parts[0]} {parts[1]}", headers, new string(sent)));
             Requests.Enqueue($"{parts[0]} {parts[1]}");
             var reply = handler(parts[1]);
             await Task.Delay(reply.DelayMs, _stop.Token);

@@ -3,7 +3,8 @@ using PingWatch.Domain;
 
 namespace PingWatch.Worker;
 
-// Placeholder until M5: its alert dispatcher consumes these events.
+// Alerts don't come from here: they are queued in the transaction that records the change.
+// This only logs what happened, after the commit.
 internal sealed class LoggingEventPublisher(ILogger<LoggingEventPublisher> logger) : IDomainEventPublisher
 {
     public ValueTask PublishAsync(IDomainEvent domainEvent, CancellationToken cancellationToken)

@@ -1,8 +1,10 @@
 using PingWatch.Domain;
+using PingWatch.Application.Alerts;
 
 namespace PingWatch.Application.Checks;
 
-public sealed class CheckResultProcessor(ICheckStore store, IDomainEventPublisher publisher, TimeProvider time)
+public sealed class CheckResultProcessor(
+    ICheckStore store, AlertPlanner alerts, IDomainEventPublisher publisher, TimeProvider time)
 {
     public async Task<CheckTransition> ProcessAsync(
         CheckJob job, CheckRunResult result, CancellationToken cancellationToken)
@@ -69,6 +71,15 @@ public sealed class CheckResultProcessor(ICheckStore store, IDomainEventPublishe
                 }
 
                 await store.SaveAsync(cancellationToken);
+
+                
+                // In this transaction, so a crash can't keep an incident and lose its alert.
+                // After the save, because queued alerts refer to the incident's row.
+                foreach (var domainEvent in events)
+                {
+                    await alerts.HandleAsync(domainEvent, cancellationToken);
+                }
+
                 return change;
             },
             cancellationToken);

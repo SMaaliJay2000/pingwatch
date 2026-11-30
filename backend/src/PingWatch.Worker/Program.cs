@@ -4,6 +4,10 @@ using PingWatch.Application.Checks;
 using PingWatch.Infrastructure;
 using PingWatch.Infrastructure.Checks;
 using PingWatch.Worker;
+using PingWatch.Application.Alerts;
+using PingWatch.Application.Auth;
+using PingWatch.Infrastructure.Alerts;
+using PingWatch.Infrastructure.Email;
 
 // A web host only so the health endpoints can be served.
 var builder = WebApplication.CreateBuilder(args);
@@ -11,11 +15,30 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
 
-builder.Services.AddInfrastructure(connectionString).AddCheckEngine();
+var appBaseUrl = builder.Configuration["App:BaseUrl"]
+    ?? throw new InvalidOperationException("App:BaseUrl is not configured.");
+var smtp = builder.Configuration.GetSection("Smtp").Get<SmtpOptions>()
+    ?? throw new InvalidOperationException("Smtp is not configured.");
+
+builder.Services.AddInfrastructure(connectionString)
+    .AddCheckEngine()
+    .AddSmtpEmail(smtp)
+    .AddAlertSenders()
+    .AddChannelProtection(builder.Configuration, builder.Environment.IsDevelopment());
+
+// Alerts link to the web app.
+builder.Services.AddSingleton(new AuthLinkOptions(appBaseUrl));
 
 builder.Services.AddOptions<WorkerOptions>()
     .BindConfiguration(WorkerOptions.Section)
     .Validate(o => o.Concurrency is >= 1 and <= 1000, "Worker:Concurrency must be between 1 and 1000.")
+    .ValidateOnStart();
+
+builder.Services.AddOptions<CheckLimitOptions>()
+    .BindConfiguration(CheckLimitOptions.Section)
+    .Validate(
+        o => o.PerHostPerMinute >= 1 && o.PerAddressPerMinute >= 1,
+        "CheckLimits values must be at least 1.")
     .ValidateOnStart();
 
 builder.Services.AddSingleton(provider => Channel.CreateBounded<CheckJob>(
@@ -23,12 +46,16 @@ builder.Services.AddSingleton(provider => Channel.CreateBounded<CheckJob>(
 builder.Services.AddSingleton<SchedulerHealth>();
 builder.Services.AddSingleton<IDomainEventPublisher, LoggingEventPublisher>();
 builder.Services.AddScoped<CheckResultProcessor>();
+builder.Services.AddScoped<CheckExecutor>();
 builder.Services.AddScoped<RollupJob>();
+builder.Services.AddScoped<AlertPlanner>();
+builder.Services.AddScoped<AlertDeliveryProcessor>();
 
 builder.Services.AddHostedService<RollupService>();
 builder.Services.AddHostedService<SchedulerService>();
 builder.Services.AddHostedService<CheckConsumerService>();
 builder.Services.AddHostedService<SchedulerWatchdog>();
+builder.Services.AddHostedService<AlertDispatcherService>();
 
 builder.Services.AddHealthChecks().AddCheck<SchedulerHealthCheck>("scheduler");
 

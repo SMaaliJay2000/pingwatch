@@ -11,6 +11,9 @@ public interface ICheckStore
     /// </summary>
     Task<IReadOnlyList<CheckJob>> ClaimDueAsync(int limit, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Sets when a monitor that couldn't be checked is tried again. Paused ones are left alone.</summary>
+    Task DeferAsync(Guid monitorId, DateTimeOffset until, CancellationToken cancellationToken);
+
     /// <summary>Runs the action in a transaction with the monitor's row locked.</summary>
     Task<T> WithMonitorLockAsync<T>(
         Guid monitorId, Func<UptimeMonitor?, Task<T>> action, CancellationToken cancellationToken);
@@ -37,6 +40,9 @@ public interface IRollupStore
     Task<int> PurgeRawResultsAsync(DateOnly today, CancellationToken cancellationToken);
 
     Task<int> PurgeExpiredRefreshTokensAsync(DateTimeOffset now, CancellationToken cancellationToken);
+    
+    /// <summary>Removes finished entries of the alert queue made before the cutoff. alert_log is kept.</summary>
+    Task<int> PurgeFinishedAlertsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }
 
 public interface IDomainEventPublisher

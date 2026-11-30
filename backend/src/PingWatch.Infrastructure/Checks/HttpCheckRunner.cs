@@ -44,6 +44,11 @@ public class HttpCheckRunner(IHttpClientFactory clients) : ICheckRunner
         {
             return CheckFailures.TimedOut(job);
         }
+        catch (HttpRequestException exception) when (exception.InnerException is TargetBusyException busy)
+        {
+            // Raised while connecting. It must not be reported as downtime.
+            throw busy;
+        }
         catch (RedirectException exception)
         {
             return CheckRunResult.Down(exception.Message, (int)watch.ElapsedMilliseconds);
@@ -72,9 +77,12 @@ public class HttpCheckRunner(IHttpClientFactory clients) : ICheckRunner
             _ => HttpMethod.Get,
         };
 
+        var budget = new CheckBudget();
+
         for (var redirects = 0; ; redirects++)
         {
             using var request = new HttpRequestMessage(method, uri);
+            request.Options.Set(CheckBudget.RequestKey, budget);
             request.Headers.UserAgent.ParseAdd(UserAgent);
             request.Headers.Accept.ParseAdd("*/*");
 

@@ -22,11 +22,8 @@ internal sealed class CheckConsumerService(
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                var runner = scope.ServiceProvider.GetServices<ICheckRunner>().Single(r => r.Type == job.Type);
-                var processor = scope.ServiceProvider.GetRequiredService<CheckResultProcessor>();
-
-                var result = await runner.RunAsync(job, cancellationToken);
-                await processor.ProcessAsync(job, result, cancellationToken);
+                var executor = scope.ServiceProvider.GetRequiredService<CheckExecutor>();
+                await executor.ExecuteAsync(job, cancellationToken);
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {

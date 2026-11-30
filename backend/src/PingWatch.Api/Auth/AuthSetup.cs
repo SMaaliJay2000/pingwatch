@@ -16,6 +16,9 @@ public static class RateLimitPolicies
 
     /// <summary>For anonymous endpoints that send email, to stop inbox flooding.</summary>
     public const string AuthEmail = "auth-email";
+    
+    /// <summary>Per account: for requests that can send a message to an address the user typed.</summary>
+    public const string ChannelSend = "channel-send";
 }
 
 public static class AuthSetup
@@ -79,6 +82,8 @@ public static class AuthSetup
 
             options.AddPolicy(RateLimitPolicies.Login, context => PerIpPerMinute(context, 5));
             options.AddPolicy(RateLimitPolicies.AuthEmail, context => PerIpPerMinute(context, 5));
+            options.AddPolicy(RateLimitPolicies.ChannelSend, context => PerMinute(
+                context.User.FindFirst(PingWatchClaims.AccountId)?.Value ?? "anonymous", 10));
         });
 
         return services;
@@ -87,7 +92,10 @@ public static class AuthSetup
     // ponytail: in-memory per instance. Behind Caddy, RemoteIpAddress is the proxy,
     // so M9 must add forwarded headers or all users will share one limit.
     private static RateLimitPartition<string> PerIpPerMinute(HttpContext context, int permits) =>
+        PerMinute(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", permits);
+
+    private static RateLimitPartition<string> PerMinute(string key, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            key,
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromMinutes(1) });
 }

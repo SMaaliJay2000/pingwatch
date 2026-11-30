@@ -35,13 +35,17 @@ public sealed record CheckRunResult(
         new(false, ResponseMs: responseMs, Error: error);
 }
 
+/// <summary>The target has been checked as often as allowed for now.</summary>
+public sealed class TargetBusyException() : Exception("The target's check rate limit was reached.");
+
 public interface ICheckRunner
 {
     MonitorType Type { get; }
 
     /// <summary>
     /// A target that fails or times out is a down result, not an exception.
-    /// Only cancellation of <paramref name="cancellationToken"/> throws.
+    /// Only cancellation of <paramref name="cancellationToken"/> and the rate cap throw.
     /// </summary>
+    /// <exception cref="TargetBusyException">The check was not made.</exception>
     Task<CheckRunResult> RunAsync(CheckJob job, CancellationToken cancellationToken);
 }

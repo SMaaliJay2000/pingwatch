@@ -2,7 +2,11 @@ using PingWatch.Domain;
 
 namespace PingWatch.Application.Monitors;
 
-/// <summary>Body of create and update. Everything optional is reset to its default when left out.</summary>
+/// <summary>
+/// Body of create and update. Everything optional is reset to its default when left out,
+/// except <paramref name="ChannelIds"/>: leaving it out on update keeps the monitor's channels.
+/// On create it means all of them. An empty list means no alerts.
+/// </summary>
 public sealed record MonitorRequest(
     string? Name,
     MonitorType? Type,
@@ -14,7 +18,8 @@ public sealed record MonitorRequest(
     string? Keyword = null,
     KeywordMode? KeywordMode = null,
     int? TimeoutMs = null,
-    int? IntervalSec = null);
+    int? IntervalSec = null,
+    IReadOnlyList<Guid>? ChannelIds = null);
 
 public sealed record MonitorResponse(
     Guid Id,
@@ -32,7 +37,10 @@ public sealed record MonitorResponse(
     MonitorStatus Status,
     DateTimeOffset? LastCheckedAt,
     DateTimeOffset CreatedAt,
-    decimal? Uptime24h);
+    decimal? Uptime24h,
+    IReadOnlyList<Guid> ChannelIds,
+    // Response times of the latest checks, oldest first. A failed check is null.
+    IReadOnlyList<int?> RecentResponseMs);
 
 public sealed record ResultsQuery(
     DateTimeOffset? From = null, DateTimeOffset? To = null, int Page = 1, int PageSize = 50);

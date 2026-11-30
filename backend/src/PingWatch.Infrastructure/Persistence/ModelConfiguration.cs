@@ -127,6 +127,23 @@ internal static class ModelConfiguration
             OwnedByParent<AlertLogEntry, AlertChannel>(e, x => new { x.ChannelId, x.AccountId });
             OwnedByParent<AlertLogEntry, Incident>(e, x => new { x.IncidentId, x.AccountId });
         });
+
+        builder.Entity<AlertDelivery>(e =>
+        {
+            e.ToTable("alert_queue");
+            e.Property(x => x.DedupeKey).HasMaxLength(128);
+            // This is what sends each alert only once, however often it is queued.
+            e.HasIndex(x => new { x.ChannelId, x.DedupeKey }).IsUnique();
+            // The dispatcher reads only pending rows, so the index holds only those.
+            e.HasIndex(x => x.NextAttemptAt)
+                .HasFilter("status = 'pending'")
+                .HasDatabaseName("ix_alert_queue_pending");
+            // For the reminder query and for keeping an incident's alerts in order.
+            e.HasIndex(x => new { x.IncidentId, x.ChannelId });
+            OwnedByParent<AlertDelivery, UptimeMonitor>(e, x => new { x.MonitorId, x.AccountId });
+            OwnedByParent<AlertDelivery, AlertChannel>(e, x => new { x.ChannelId, x.AccountId });
+            OwnedByParent<AlertDelivery, Incident>(e, x => new { x.IncidentId, x.AccountId });
+        });
     }
 
     private static void ConfigureStatusPages(ModelBuilder builder)

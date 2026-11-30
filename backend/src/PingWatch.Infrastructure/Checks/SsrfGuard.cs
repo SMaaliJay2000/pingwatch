@@ -80,8 +80,13 @@ public sealed class SsrfGuard(IDnsResolver dns, Func<IPAddress, bool> isBlocked)
         };
     }
 
-    public async Task<Socket> ConnectAsync(string host, int port, CancellationToken cancellationToken)
+    /// <param name="beforeConnect">
+    /// Called with each permitted address before connecting to it. Throwing stops the attempt.
+    /// </param>
+    public async Task<Socket> ConnectAsync(
+        string host, int port, CancellationToken cancellationToken, Action<IPAddress>? beforeConnect = null)
     {
+        
         var addresses = await ResolveAsync(host, cancellationToken);
 
         // One bad address rejects the host: it must not matter which one would be picked.
@@ -92,6 +97,8 @@ public sealed class SsrfGuard(IDnsResolver dns, Func<IPAddress, bool> isBlocked)
 
         for (var i = 0; ; i++)
         {
+            beforeConnect?.Invoke(addresses[i]);
+
             var socket = new Socket(addresses[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp)
             {
                 NoDelay = true,

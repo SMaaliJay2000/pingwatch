@@ -7,6 +7,10 @@ using PingWatch.Application.Auth;
 using PingWatch.Infrastructure;
 using PingWatch.Infrastructure.Email;
 using PingWatch.Application.Monitors;
+using PingWatch.Application.Alerts;
+using PingWatch.Infrastructure.Alerts;
+using PingWatch.Api.Controllers;
+using PingWatch.Application.StatusPages;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,13 +25,20 @@ var smtp = builder.Configuration.GetSection("Smtp").Get<SmtpOptions>()
 builder.Services.AddPingWatchAuth(builder.Configuration);
 builder.Services.AddInfrastructure(connectionString)
     .AddAccountServices()
-    .AddSmtpEmail(smtp);
+    .AddSmtpEmail(smtp)
+    // The API sends test alerts itself, and encrypts the settings the worker reads.
+    .AddAlertSenders()
+    .AddChannelProtection(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Services.AddSingleton(new AuthLinkOptions(appBaseUrl));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<MonitorService>();
 builder.Services.AddScoped<MonitorReportService>();
+builder.Services.AddScoped<ChannelService>();
+builder.Services.AddScoped<StatusPageService>();
+builder.Services.AddScoped<PublicStatusService>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services
     .AddControllers(options => options.Filters.Add<ApiExceptionFilter>())
@@ -36,15 +47,35 @@ builder.Services
         new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, 
     allowIntegerValues: false)));
 builder.Services.AddProblemDetails();
+
+// Only the web app's own origin may call the API from a browser, and it may send the refresh cookie.
+var webOrigin = new Uri(appBaseUrl).GetLeftPart(UriPartial.Authority);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(webOrigin)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
+// One entry per page, whatever query string is added, so a visitor can't skip the cache.
+builder.Services.AddOutputCache(options => options.AddPolicy(PublicStatusController.CachePolicy, policy => policy
+    .Expire(TimeSpan.FromSeconds(30))
+    .SetVaryByQuery(Array.Empty<string>())));
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseRateLimiter();
+// Before authentication and rate limiting: preflights carry no token, and the web app
+// must be able to read a 401 or 429.
+app.UseCors();
 app.UseAuthentication();
+// After authentication, so a limit can be per account.
+app.UseRateLimiter();
 app.UseAuthorization();
+// After CORS and authorization, as the middleware requires.
+app.UseOutputCache();
 
 if (app.Environment.IsDevelopment())
 {

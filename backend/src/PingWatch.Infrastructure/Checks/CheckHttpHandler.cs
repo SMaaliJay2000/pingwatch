@@ -5,8 +5,8 @@ namespace PingWatch.Infrastructure.Checks;
 
 public static class CheckHttpHandler
 {
-    // Every setting here is part of the SSRF protection or of measuring a fresh connection.
-    public static SocketsHttpHandler Create(SsrfGuard guard) => new()
+    // Every setting here is part of the SSRF protection, the rate cap or of measuring a fresh connection.
+    public static SocketsHttpHandler Create(CheckConnector connector) => new()
     {
         // Redirects are followed by hand, so each hop is validated and counted.
         AllowAutoRedirect = false,
@@ -18,8 +18,13 @@ public static class CheckHttpHandler
         PooledConnectionLifetime = TimeSpan.Zero,
         MaxResponseDrainSize = 0,
         ActivityHeadersPropagator = null,
-        ConnectCallback = async (context, cancellationToken) => new NetworkStream(
-            await guard.ConnectAsync(context.DnsEndPoint.Host, context.DnsEndPoint.Port, cancellationToken),
-            ownsSocket: true),
+        ConnectCallback = async (context, cancellationToken) =>
+        {
+            context.InitialRequestMessage.Options.TryGetValue(CheckBudget.RequestKey, out var budget);
+            var socket = await connector.ConnectAsync(
+                context.DnsEndPoint.Host, context.DnsEndPoint.Port, cancellationToken, budget);
+
+            return new NetworkStream(socket, ownsSocket: true);
+        },
     };
 }

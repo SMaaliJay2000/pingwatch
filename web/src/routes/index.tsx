@@ -1,6 +1,68 @@
-import { createBrowserRouter } from "react-router";
-import { HomePage } from "./home-page";
+import { createBrowserRouter, Navigate } from "react-router";
+import { AppLayout } from "@/components/app-layout";
+import { LoginPage } from "@/features/auth/login-page";
+import {
+  ForgotPasswordPage,
+  ResetPasswordPage,
+} from "@/features/auth/password-pages";
+import { SignupPage } from "@/features/auth/signup-page";
+import { VerifyEmailPage } from "@/features/auth/verify-email-page";
+import { ChannelsPage } from "@/features/channels/channels-page";
+import { VerifyChannelPage } from "@/features/channels/verify-channel-page";
+import { IncidentsPage } from "@/features/incidents/incidents-page";
+import { DashboardPage } from "@/features/monitors/dashboard-page";
+import { MonitorFormPage } from "@/features/monitors/monitor-form-page";
+import { PublicStatusPage } from "@/features/status-pages/public-status-page";
+import { StatusPageFormPage } from "@/features/status-pages/status-page-form-page";
+import { StatusPagesPage } from "@/features/status-pages/status-pages-page";
+import { RequireAuth } from "./require-auth";
+import { ComingSoonPage, NotFoundPage } from "./simple-pages";
 
 export const router = createBrowserRouter([
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <Navigate to="/app" replace /> },
+  { path: "/signup", element: <SignupPage /> },
+  { path: "/login", element: <LoginPage /> },
+  // The paths below are the ones in the emails the API sends.
+  { path: "/verify-email", element: <VerifyEmailPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/reset-password", element: <ResetPasswordPage /> },
+  { path: "/verify-channel", element: <VerifyChannelPage /> },
+  // Public: outside RequireAuth, so visitors are never asked to log in.
+  { path: "/s/:slug", element: <PublicStatusPage /> },
+  {
+    path: "/app",
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <DashboardPage /> },
+          { path: "monitors/new", element: <MonitorFormPage /> },
+          {
+            path: "monitors/:id",
+            // Loaded on demand: it brings the chart library with it.
+            lazy: async () => ({
+              Component: (
+                await import("@/features/monitors/monitor-detail-page")
+              ).MonitorDetailPage,
+            }),
+            HydrateFallback: () => (
+              <p role="status" className="p-6 text-muted-foreground">
+                Loading…
+              </p>
+            ),
+          },
+          { path: "monitors/:id/edit", element: <MonitorFormPage /> },
+          { path: "incidents", element: <IncidentsPage /> },
+          { path: "channels", element: <ChannelsPage /> },
+          { path: "status-pages", element: <StatusPagesPage /> },
+          { path: "status-pages/new", element: <StatusPageFormPage /> },
+          { path: "status-pages/:id/edit", element: <StatusPageFormPage /> },
+          { path: "billing", element: <ComingSoonPage title="Billing" /> },
+          { path: "settings", element: <ComingSoonPage title="Settings" /> },
+        ],
+      },
+    ],
+  },
+  { path: "*", element: <NotFoundPage /> },
 ]);
