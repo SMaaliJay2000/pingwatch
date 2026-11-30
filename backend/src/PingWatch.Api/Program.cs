@@ -43,12 +43,24 @@ builder.Services
         new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, 
     allowIntegerValues: false)));
 builder.Services.AddProblemDetails();
+
+// Only the web app's own origin may call the API from a browser, and it may send the refresh cookie.
+var webOrigin = new Uri(appBaseUrl).GetLeftPart(UriPartial.Authority);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(webOrigin)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+// Before authentication and rate limiting: preflights carry no token, and the web app
+// must be able to read a 401 or 429.
+app.UseCors();
 app.UseAuthentication();
 // After authentication, so a limit can be per account.
 app.UseRateLimiter();

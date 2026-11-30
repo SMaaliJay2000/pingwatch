@@ -38,7 +38,9 @@ public sealed record MonitorResponse(
     DateTimeOffset? LastCheckedAt,
     DateTimeOffset CreatedAt,
     decimal? Uptime24h,
-    IReadOnlyList<Guid> ChannelIds);
+    IReadOnlyList<Guid> ChannelIds,
+    // Response times of the latest checks, oldest first. A failed check is null.
+    IReadOnlyList<int?> RecentResponseMs);
 
 public sealed record ResultsQuery(
     DateTimeOffset? From = null, DateTimeOffset? To = null, int Page = 1, int PageSize = 50);

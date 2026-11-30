@@ -12,6 +12,9 @@ public sealed class MonitorService(
     ChannelService channels,
     ITenantContext tenant)
 {
+    // Enough for the dashboard's sparkline.
+    private const int RecentChecks = 30;
+
     public async Task<IReadOnlyList<MonitorResponse>> ListAsync(CancellationToken cancellationToken)
     {
         var all = await monitors.ListAsync(cancellationToken);
@@ -19,7 +22,13 @@ public sealed class MonitorService(
         var totals = await Last24HoursAsync(ids, cancellationToken);
         var links = await monitors.ChannelIdsAsync(ids, cancellationToken);
 
-        return [.. all.Select(m => ToResponse(m, totals.GetValueOrDefault(m.Id), [.. links[m.Id]]))];
+        var recent = await history.RecentResponsesAsync(ids, RecentChecks, cancellationToken);
+
+        return
+        [
+            .. all.Select(m => ToResponse(
+                m, totals.GetValueOrDefault(m.Id), [.. links[m.Id]], [.. recent[m.Id]])),
+        ];
     }
 
     public async Task<MonitorResponse?> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -54,7 +63,7 @@ public sealed class MonitorService(
                 await monitors.SetChannelsAsync(monitor, channelIds, cancellationToken);
                 await monitors.SaveAsync(cancellationToken);
 
-                return ToResponse(monitor, null, channelIds);
+                return ToResponse(monitor, null, channelIds, []);
             },
             cancellationToken);
     }
@@ -179,15 +188,20 @@ public sealed class MonitorService(
         var totals = await Last24HoursAsync([monitor.Id], cancellationToken);
         var links = await monitors.ChannelIdsAsync([monitor.Id], cancellationToken);
 
-        return ToResponse(monitor, totals.GetValueOrDefault(monitor.Id), [.. links[monitor.Id]]);
+        var recent = await history.RecentResponsesAsync([monitor.Id], RecentChecks, cancellationToken);
+
+        return ToResponse(
+            monitor, totals.GetValueOrDefault(monitor.Id), [.. links[monitor.Id]], [.. recent[monitor.Id]]);
     }
 
     private static MonitorResponse ToResponse(
-        UptimeMonitor m, CheckTotals? last24Hours, IReadOnlyList<Guid> channelIds) => new(
+        UptimeMonitor m, CheckTotals? last24Hours, IReadOnlyList<Guid> channelIds,
+        IReadOnlyList<int?> recentResponseMs) => new(
         m.Id, m.Name, m.Type, m.Url, m.Host, m.Port, m.Method, m.ExpectedStatus, m.Keyword, m.KeywordMode,
         m.TimeoutMs, m.IntervalSec, m.Status, m.LastCheckedAt, m.CreatedAt,
         last24Hours is null ? null : Uptime.Percent(last24Hours.Checks, last24Hours.Failures),
-        channelIds);
+        channelIds,
+        recentResponseMs);
 
     // The request is already validated. Fields that don't belong to the type are cleared.
     private static void Apply(UptimeMonitor monitor, MonitorRequest request)

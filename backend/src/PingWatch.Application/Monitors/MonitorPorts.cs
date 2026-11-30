@@ -49,6 +49,13 @@ public interface IMonitorHistory
 {
     Task<IReadOnlyDictionary<Guid, CheckTotals>> TotalsSinceAsync(
         IReadOnlyCollection<Guid> monitorIds, DateTimeOffset since, CancellationToken cancellationToken);
+        
+    /// <summary>
+    /// The response times of each monitor's latest <paramref name="count"/> checks, oldest first.
+    /// A failed check is null. Monitors never checked are left out.
+    /// </summary>
+    Task<ILookup<Guid, int?>> RecentResponsesAsync(
+        IReadOnlyCollection<Guid> monitorIds, int count, CancellationToken cancellationToken);
 
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<CheckResultResponse>> ResultsAsync(

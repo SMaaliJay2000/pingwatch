@@ -20,6 +20,36 @@ internal sealed class MonitorHistory(PingWatchDbContext db, ITenantContext tenan
         return rows.ToDictionary(r => r.MonitorId, r => new CheckTotals(r.Checks, r.Failures));
     }
 
+    public async Task<ILookup<Guid, int?>> RecentResponsesAsync(
+        IReadOnlyCollection<Guid> monitorIds, int count, CancellationToken cancellationToken)
+    {
+        if (tenant.AccountId is not { } accountId || monitorIds.Count == 0)
+        {
+            return Array.Empty<RecentRow>().ToLookup(r => r.MonitorId, r => r.ResponseMs);
+        }
+
+        var ids = monitorIds.ToArray();
+
+        // LATERAL reads only the newest rows of each monitor from the (monitor_id, checked_at) index.
+        // Raw SQL bypasses the global query filters, so account_id MUST stay in this WHERE clause.
+        var rows = await db.Database
+            .SqlQuery<RecentRow>($"""
+                SELECT m.id AS monitor_id, r.response_ms
+                FROM unnest({ids}) AS m(id)
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN is_up THEN response_ms END AS response_ms, checked_at
+                    FROM check_results
+                    WHERE account_id = {accountId} AND monitor_id = m.id
+                    ORDER BY checked_at DESC
+                    LIMIT {count}
+                ) AS r
+                ORDER BY m.id, r.checked_at
+                """)
+            .ToListAsync(cancellationToken);
+
+        return rows.ToLookup(r => r.MonitorId, r => r.ResponseMs);
+    }
+
     public async Task<IReadOnlyList<CheckResultResponse>> ResultsAsync(
         Guid monitorId, DateTimeOffset? from, DateTimeOffset? to, int skip, int take,
         CancellationToken cancellationToken)
@@ -109,6 +139,12 @@ internal sealed class MonitorHistory(PingWatchDbContext db, ITenantContext tenan
                     incident.ResolvedAt, incident.Cause, incident.DurationSec))
             .Skip(skip).Take(take)
             .ToListAsync(cancellationToken);
+    }
+
+    private sealed class RecentRow
+    {
+        public Guid MonitorId { get; init; }
+        public int? ResponseMs { get; init; }
     }
 
     private sealed class BucketRow
