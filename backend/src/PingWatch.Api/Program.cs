@@ -11,6 +11,8 @@ using PingWatch.Application.Alerts;
 using PingWatch.Infrastructure.Alerts;
 using PingWatch.Api.Controllers;
 using PingWatch.Application.StatusPages;
+using PingWatch.Application.Billing;
+using PingWatch.Infrastructure.Billing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,7 +30,8 @@ builder.Services.AddInfrastructure(connectionString)
     .AddSmtpEmail(smtp)
     // The API sends test alerts itself, and encrypts the settings the worker reads.
     .AddAlertSenders()
-    .AddChannelProtection(builder.Configuration, builder.Environment.IsDevelopment());
+    .AddChannelProtection(builder.Configuration, builder.Environment.IsDevelopment())
+    .AddPaddleBilling(builder.Configuration);
 
 builder.Services.AddSingleton(new AuthLinkOptions(appBaseUrl));
 builder.Services.AddScoped<AuthService>();
@@ -38,6 +41,8 @@ builder.Services.AddScoped<MonitorReportService>();
 builder.Services.AddScoped<ChannelService>();
 builder.Services.AddScoped<StatusPageService>();
 builder.Services.AddScoped<PublicStatusService>();
+builder.Services.AddScoped<BillingService>();
+builder.Services.AddScoped<BillingWebhookService>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services
@@ -67,13 +72,16 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
 // Before authentication and rate limiting: preflights carry no token, and the web app
 // must be able to read a 401 or 429.
 app.UseCors();
 app.UseAuthentication();
+
 // After authentication, so a limit can be per account.
 app.UseRateLimiter();
 app.UseAuthorization();
+
 // After CORS and authorization, as the middleware requires.
 app.UseOutputCache();
 

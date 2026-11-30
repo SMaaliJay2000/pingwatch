@@ -2,7 +2,7 @@ namespace PingWatch.Domain;
 
 public enum PlanTier { Free, Starter, Pro }
 
-public enum SubscriptionStatus { None, Active, PastDue, Cancelled, Expired }
+public enum SubscriptionStatus { None, Active, PastDue, Cancelled, Expired, Paused }
 
 public enum UserRole { Owner }
 

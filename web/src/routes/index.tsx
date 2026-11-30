@@ -7,6 +7,8 @@ import {
 } from "@/features/auth/password-pages";
 import { SignupPage } from "@/features/auth/signup-page";
 import { VerifyEmailPage } from "@/features/auth/verify-email-page";
+import { BillingPage } from "@/features/billing/billing-page";
+import { PayPage } from "@/features/billing/pay-page";
 import { ChannelsPage } from "@/features/channels/channels-page";
 import { VerifyChannelPage } from "@/features/channels/verify-channel-page";
 import { IncidentsPage } from "@/features/incidents/incidents-page";
@@ -22,6 +24,8 @@ export const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/app" replace /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/login", element: <LoginPage /> },
+  // Paddle's payment link. Public, because its emails send people here.
+  { path: "/pay", element: <PayPage /> },
   // The paths below are the ones in the emails the API sends.
   { path: "/verify-email", element: <VerifyEmailPage /> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
@@ -58,7 +62,7 @@ export const router = createBrowserRouter([
           { path: "status-pages", element: <StatusPagesPage /> },
           { path: "status-pages/new", element: <StatusPageFormPage /> },
           { path: "status-pages/:id/edit", element: <StatusPageFormPage /> },
-          { path: "billing", element: <ComingSoonPage title="Billing" /> },
+          { path: "billing", element: <BillingPage /> },
           { path: "settings", element: <ComingSoonPage title="Settings" /> },
         ],
       },

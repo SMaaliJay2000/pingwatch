@@ -115,6 +115,24 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("billing_customer_id");
 
+                    b.Property<DateTimeOffset?>("BillingEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("billing_ends_at");
+
+                    b.Property<string>("BillingPriceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_price_id");
+
+                    b.Property<string>("BillingSubscriptionId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("billing_subscription_id");
+
+                    b.Property<DateTimeOffset?>("BillingUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("billing_updated_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -141,8 +159,11 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasName("pk_accounts");
 
                     b.HasIndex("BillingCustomerId")
-                        .IsUnique()
                         .HasDatabaseName("ix_accounts_billing_customer_id");
+
+                    b.HasIndex("BillingSubscriptionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_accounts_billing_subscription_id");
 
                     b.ToTable("accounts", (string)null);
                 });
@@ -334,6 +355,33 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_alert_log_monitor_id_account_id");
 
                     b.ToTable("alert_log", (string)null);
+                });
+
+            modelBuilder.Entity("PingWatch.Domain.BillingEvent", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_billing_events");
+
+                    b.ToTable("billing_events", (string)null);
                 });
 
             modelBuilder.Entity("PingWatch.Domain.CheckResult", b =>

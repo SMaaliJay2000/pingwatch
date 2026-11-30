@@ -47,7 +47,45 @@ export type Usage = {
   monitors: { used: number; limit: number };
   statusPages: { used: number; limit: number };
   minIntervalSec: number;
+  retentionDays: number;
   alertChannels: string[];
+};
+
+export type SubscriptionStatus =
+  | "none"
+  | "active"
+  | "past_due"
+  | "cancelled"
+  | "expired"
+  | "paused";
+
+export type BillingInterval = "monthly" | "yearly";
+
+export type PlanChoice = {
+  plan: Exclude<PlanTier, "free">;
+  interval: BillingInterval;
+};
+
+export type Billing = {
+  /** False when the server has no billing provider set up. */
+  enabled: boolean;
+  plan: PlanTier;
+  status: SubscriptionStatus;
+  interval: BillingInterval | null;
+  /** Set when the subscription is due to be cancelled. */
+  endsAt: string | null;
+  canSubscribe: boolean;
+  canChangePlan: boolean;
+  canManage: boolean;
+};
+
+export type Checkout = { url: string; transactionId: string };
+
+export type ChangePreview = {
+  action: "charge" | "credit";
+  /** In the currency's smallest unit, such as cents. */
+  amount: number;
+  currencyCode: string;
 };
 
 export type Paged<T> = {

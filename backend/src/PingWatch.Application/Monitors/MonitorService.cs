@@ -47,10 +47,13 @@ public sealed class MonitorService(
         return await monitors.WithAccountLockAsync(
             async () =>
             {
+                // Read again under the lock: a downgrade takes it too.
+                var current = await GetLimitsAsync(cancellationToken);
+
                 // Paused monitors count too.
-                if (!limits.CanAddMonitor(await monitors.CountAsync(cancellationToken)))
+                if (!current.CanAddMonitor(await monitors.CountAsync(cancellationToken)))
                 {
-                    throw new PlanLimitException($"Your plan allows {limits.MaxMonitors} monitors.");
+                    throw new PlanLimitException($"Your plan allows {current.MaxMonitors} monitors.");
                 }
 
                 var channelIds = request.ChannelIds is null
@@ -136,11 +139,12 @@ public sealed class MonitorService(
 
     public async Task<MonitorResponse?> ResumeAsync(Guid id, CancellationToken cancellationToken)
     {
-        var limits = await GetLimitsAsync(cancellationToken);
-
         var monitor = await monitors.WithAccountLockAsync(
             async () =>
             {
+                // Read under the lock: a downgrade takes it too.
+                var limits = await GetLimitsAsync(cancellationToken);
+
                 var found = await monitors.FindAsync(id, cancellationToken);
                 if (found is null || found.Status != MonitorStatus.Paused)
                 {

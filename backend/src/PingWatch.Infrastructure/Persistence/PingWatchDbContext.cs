@@ -28,6 +28,7 @@ public sealed class PingWatchDbContext(DbContextOptions<PingWatchDbContext> opti
     public DbSet<AlertLogEntry> AlertLog => Set<AlertLogEntry>();
     public DbSet<AlertDelivery> AlertQueue => Set<AlertDelivery>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<BillingEvent> BillingEvents => Set<BillingEvent>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
