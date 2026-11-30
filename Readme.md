@@ -44,6 +44,12 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 In production, set the `Jwt__SigningKey` environment variable. Integration tests need Docker running.
 
+## Billing (optional)
+
+Without Paddle settings the app works and billing is switched off. To test billing with a Paddle
+sandbox account, including the `dotnet user-secrets` commands, follow
+[docs/PADDLE_SETUP.md](docs/PADDLE_SETUP.md).
+
 ## Checks
 
 ```
