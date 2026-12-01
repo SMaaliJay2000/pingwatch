@@ -8,9 +8,12 @@ using PingWatch.Application.Alerts;
 using PingWatch.Application.Auth;
 using PingWatch.Infrastructure.Alerts;
 using PingWatch.Infrastructure.Email;
+using PingWatch.Infrastructure.Hosting;
 
 // A web host only so the health endpoints can be served.
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddPingWatchLogging("worker");
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
@@ -44,6 +47,10 @@ builder.Services.AddOptions<CheckLimitOptions>()
 builder.Services.AddSingleton(provider => Channel.CreateBounded<CheckJob>(
     provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<WorkerOptions>>().Value.Concurrency));
 builder.Services.AddSingleton<SchedulerHealth>();
+
+// Who to email if the scheduler stops. Optional.
+builder.Services.AddSingleton(new MonitoringOptions(builder.Configuration["Monitoring:AlertEmail"]));
+
 builder.Services.AddSingleton<IDomainEventPublisher, LoggingEventPublisher>();
 builder.Services.AddScoped<CheckResultProcessor>();
 builder.Services.AddScoped<CheckExecutor>();

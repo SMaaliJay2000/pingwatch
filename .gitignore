@@ -16,6 +16,10 @@ dist/
 !.env.example
 .claude/settings.local.json
 
+# The certificate that encrypts the Data Protection keys
+secrets/
+*.pfx
+
 # Logs, editors, OS
 *.log
 .idea/

@@ -42,7 +42,7 @@ export function ConfirmDelete({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">
+          <AlertDialogTitle className="wrap-anywhere">
             Delete {name}?
           </AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

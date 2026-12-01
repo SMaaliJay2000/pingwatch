@@ -15,6 +15,9 @@ public class ChannelApiTests(ApiFactory factory)
     private const string Channels = "/api/v1/channels";
     private const string SlackUrl = "https://hooks.slack.com/services/T000/B000/verysecrettoken";
     private const string ConfirmSubject = "Confirm PingWatch alerts";
+    private const string TeamsUrl =
+        "https://default0000.1a.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/"
+        + "0a1b/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=verysecretsig";
 
     private static object Email(string address) => new { type = "email", email = address };
 
@@ -160,6 +163,7 @@ public class ChannelApiTests(ApiFactory factory)
     [InlineData("webhook", "https://example.com/hook")]
     [InlineData("slack", SlackUrl)]
     [InlineData("discord", "https://discord.com/api/webhooks/1/token")]
+    [InlineData("teams", TeamsUrl)]
     public async Task The_free_plan_has_email_only(string type, string url)
     {
         var user = await factory.NewUserAsync();
@@ -188,6 +192,37 @@ public class ChannelApiTests(ApiFactory factory)
             .Where(c => c.AccountId == user.AccountId).Select(c => c.ConfigJson).ToListAsync());
         stored.Should().HaveCount(2).And.OnlyContain(text =>
             !text.Contains("slack") && !text.Contains("example.com") && !text.Contains("s3cret"));
+    }
+
+    [Theory]
+    [InlineData(PlanTier.Starter, HttpStatusCode.Forbidden)]
+    [InlineData(PlanTier.Pro, HttpStatusCode.Created)]
+    public async Task Only_pro_can_add_teams(PlanTier plan, HttpStatusCode expected)
+    {
+        var user = await factory.NewUserAsync(plan);
+
+        var response = await user.Client.PostAsJsonAsync(Channels, new { type = "teams", url = TeamsUrl });
+
+        response.StatusCode.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task A_teams_url_is_stored_encrypted_and_never_returned_in_full()
+    {
+        var user = await factory.NewUserAsync(PlanTier.Pro);
+
+        var channel = await CreateAsync(user, new { type = "teams", url = TeamsUrl });
+
+        channel.String("type").Should().Be("teams");
+        channel.String("url").Should().Be("https://default0000.1a.environment.api.powerplatform.com/…tsig");
+        (await ConfigAsync(channel)).Should().Be(new ChannelConfig(Url: TeamsUrl));
+        var listed = await (await user.Client.GetAsync(Channels)).Content.ReadAsStringAsync();
+        listed.Should().NotContain("verysecretsig");
+        var stored = await factory.WithDbAsync(db => db.AlertChannels.IgnoreQueryFilters()
+            .Where(c => c.AccountId == user.AccountId).Select(c => c.ConfigJson).SingleAsync());
+        stored.Should().NotContain("powerplatform").And.NotContain("verysecretsig");
+        (await user.Client.GetJsonAsync("/api/v1/account/usage")).Array("alertChannels")
+            .Select(t => t.GetString()).Should().Contain("teams");
     }
 
     [Fact]

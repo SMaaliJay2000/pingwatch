@@ -25,19 +25,19 @@ const banners: Record<
   operational: {
     text: "All systems operational",
     icon: CircleCheckIcon,
-    box: "border-[#0ca30c] bg-[#0ca30c]/10",
+    box: "border-[#0ca30c]/40 bg-[#0ca30c]/10",
     iconColor: "text-[#0ca30c]",
   },
   partial_outage: {
     text: "Some systems are down",
     icon: TriangleAlertIcon,
-    box: "border-[#fab219] bg-[#fab219]/10",
+    box: "border-[#fab219]/50 bg-[#fab219]/10",
     iconColor: "text-[#fab219]",
   },
   major_outage: {
     text: "All systems are down",
     icon: CircleXIcon,
-    box: "border-[#d03b3b] bg-[#d03b3b]/10",
+    box: "border-[#d03b3b]/45 bg-[#d03b3b]/10",
     iconColor: "text-[#d03b3b]",
   },
   unknown: {
@@ -141,9 +141,11 @@ function Status({ page, stale }: { page: PublicStatus; stale: boolean }) {
       <main className="grid gap-6">
         <div
           role="status"
-          className={`flex items-center gap-3 rounded-xl border-2 p-4 text-lg font-semibold ${banner.box}`}
+          className={`flex items-center gap-4 rounded-2xl border p-5 text-lg font-semibold sm:text-xl ${banner.box}`}
         >
-          <BannerIcon className={`size-6 shrink-0 ${banner.iconColor}`} />
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-card shadow-xs">
+            <BannerIcon className={`size-6 ${banner.iconColor}`} />
+          </span>
           {banner.text}
         </div>
 
@@ -154,32 +156,34 @@ function Status({ page, stale }: { page: PublicStatus; stale: boolean }) {
         )}
 
         {page.monitors.length > 0 && (
-          <section className="grid gap-5" aria-label="Services">
-            {page.monitors.map((monitor, index) => (
-              // Two services may share a name, so the position is the key.
-              <div key={index} className="grid gap-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="min-w-0 truncate font-medium">
-                    {monitor.name}
-                  </h2>
-                  <StatusBadge status={monitor.status} />
+          <section className="grid gap-3" aria-label="Services">
+            <div className="grid divide-y rounded-xl bg-card shadow-xs ring-1 ring-foreground/8">
+              {page.monitors.map((monitor, index) => (
+                // Two services may share a name, so the position is the key.
+                <div key={index} className="grid gap-2.5 p-4 sm:px-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="min-w-0 truncate font-medium">
+                      {monitor.name}
+                    </h2>
+                    <StatusBadge status={monitor.status} />
+                  </div>
+                  <UptimeBars
+                    name={monitor.name}
+                    days={monitor.days}
+                    firstDay={page.firstDay}
+                  />
+                  <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+                    <span>90 days ago</span>
+                    <span>
+                      {monitor.uptime90d === null
+                        ? "No data yet"
+                        : `${formatUptime(monitor.uptime90d)} uptime`}
+                    </span>
+                    <span>Today</span>
+                  </div>
                 </div>
-                <UptimeBars
-                  name={monitor.name}
-                  days={monitor.days}
-                  firstDay={page.firstDay}
-                />
-                <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-                  <span>90 days ago</span>
-                  <span>
-                    {monitor.uptime90d === null
-                      ? "No data yet"
-                      : `${formatUptime(monitor.uptime90d)} uptime`}
-                  </span>
-                  <span>Today</span>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               {Object.values(dayStyles).map((style) => (
                 <li key={style.label} className="flex items-center gap-1.5">
@@ -200,7 +204,10 @@ function Status({ page, stale }: { page: PublicStatus; stale: boolean }) {
           ) : (
             <ul className="grid gap-2">
               {page.incidents.map((incident, index) => (
-                <li key={index} className="rounded-lg border p-3">
+                <li
+                  key={index}
+                  className={`rounded-xl border-l-4 bg-card p-4 shadow-xs ring-1 ring-foreground/8 ${incident.resolvedAt ? "border-l-[#0ca30c]" : "border-l-[#d03b3b]"}`}
+                >
                   <p className="font-medium break-words">
                     {incident.monitorName}{" "}
                     {incident.resolvedAt ? "was down" : "is down"}
@@ -218,7 +225,7 @@ function Status({ page, stale }: { page: PublicStatus; stale: boolean }) {
         </section>
       </main>
 
-      <footer className="text-xs text-muted-foreground">
+      <footer className="border-t pt-4 text-xs text-muted-foreground">
         Updated {formatDateTime(page.updatedAt)}. Days are counted in UTC.
         Powered by PingWatch.
       </footer>

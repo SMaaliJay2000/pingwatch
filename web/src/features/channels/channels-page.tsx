@@ -1,3 +1,6 @@
+import { BellOffIcon } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChannels, useUsage } from "@/features/monitors/queries";
@@ -27,21 +30,29 @@ export function ChannelsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Alert channels</h1>
-      {channels.data.length === 0 ? (
-        <p className="text-muted-foreground">
-          No channels yet, so nobody gets alerts.
-        </p>
-      ) : (
-        <ul className="grid gap-3">
-          {channels.data.map((channel) => (
-            <li key={channel.id}>
-              <ChannelCard channel={channel} usage={usage.data} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddChannelForm usage={usage.data} />
+      <PageHeader
+        title="Alert channels"
+        description="Where you hear that something is down, and that it's back."
+      />
+      {/* Side by side once there is room: what you have, and adding another. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        {channels.data.length === 0 ? (
+          <EmptyState
+            icon={BellOffIcon}
+            title="No channels yet, so nobody gets alerts."
+            text="Add one to hear about problems."
+          />
+        ) : (
+          <ul className="grid gap-3">
+            {channels.data.map((channel) => (
+              <li key={channel.id}>
+                <ChannelCard channel={channel} usage={usage.data} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <AddChannelForm usage={usage.data} />
+      </div>
     </>
   );
 }

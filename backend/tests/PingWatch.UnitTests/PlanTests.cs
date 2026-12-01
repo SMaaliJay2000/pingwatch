@@ -54,6 +54,15 @@ public class PlanTests
         ]);
     }
 
+    [Theory]
+    [InlineData(PlanTier.Free, false)]
+    [InlineData(PlanTier.Starter, false)]
+    [InlineData(PlanTier.Pro, true)]
+    public void Teams_is_for_pro_only(PlanTier tier, bool allowed)
+    {
+        Plans.For(tier).AllowsChannel(AlertChannelType.Teams).Should().Be(allowed);
+    }
+
     [Fact]
     public void Pro_allows_every_channel()
     {

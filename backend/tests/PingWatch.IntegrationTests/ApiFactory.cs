@@ -29,7 +29,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
     private readonly DirectoryInfo _keys = Directory.CreateTempSubdirectory("pingwatch-keys-");
 
+    // Made once, so a host derived with WithWebHostBuilder accepts the same sign-ins.
+    private readonly string _signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+
     public FakeEmailSender Email { get; } = new();
+
+    public FakePaddle Paddle { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -78,13 +83,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Default", _postgres.GetConnectionString());
-        builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
+        builder.UseSetting("Jwt:SigningKey", _signingKey);
         builder.UseSetting("App:BaseUrl", AppBaseUrl);
         // Keeps test keys out of the developer's profile.
         builder.UseSetting("DataProtection:KeysPath", _keys.FullName);
 
+        builder.UseSetting("Paddle:Environment", "sandbox");
+        builder.UseSetting("Paddle:ApiKey", FakePaddle.ApiKey);
+        builder.UseSetting("Paddle:WebhookSecret", FakePaddle.WebhookSecret);
+        builder.UseSetting("Paddle:Prices:StarterMonthly", FakePaddle.StarterMonthly);
+        builder.UseSetting("Paddle:Prices:StarterYearly", FakePaddle.StarterYearly);
+        builder.UseSetting("Paddle:Prices:ProMonthly", FakePaddle.ProMonthly);
+        builder.UseSetting("Paddle:Prices:ProYearly", FakePaddle.ProYearly);
+
         builder.ConfigureTestServices(services =>
         {
+            // No test may reach the real Paddle.
+            services.AddHttpClient("paddle").ConfigurePrimaryHttpMessageHandler(Paddle.CreateHandler);
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Email);
             services.AddSingleton<IStartupFilter, TestIpStartupFilter>();

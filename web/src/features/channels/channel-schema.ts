@@ -16,11 +16,17 @@ const urlRules = {
     message:
       "Paste a Discord webhook URL (https://discord.com/api/webhooks/…).",
   },
+  teams: {
+    starts:
+      /^https:\/\/[a-z0-9.-]+\.(api\.powerplatform\.com|logic\.azure\.com)(:\d+)?\//i,
+    message:
+      "Paste the webhook URL of a Teams workflow. Old connector links no longer work.",
+  },
 };
 
 export const channelSchema = z
   .object({
-    type: z.enum(["email", "webhook", "slack", "discord"]),
+    type: z.enum(["email", "webhook", "slack", "discord", "teams"]),
     email: z.string(),
     url: z.string(),
     secret: z.string(),

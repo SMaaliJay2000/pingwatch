@@ -116,6 +116,72 @@ public class AlertFormatTests
     }
 
     [Fact]
+    public void A_teams_message_is_an_adaptive_card_in_the_envelope_a_workflow_expects()
+    {
+        var message = Message();
+
+        var body = JsonDocument.Parse(ChatPayload.Teams(message)).RootElement;
+
+        body.GetProperty("type").GetString().Should().Be("message");
+        var attachment = body.GetProperty("attachments").EnumerateArray().Single();
+        attachment.GetProperty("contentType").GetString().Should().Be("application/vnd.microsoft.card.adaptive");
+        attachment.GetProperty("contentUrl").ValueKind.Should().Be(JsonValueKind.Null);
+        var card = attachment.GetProperty("content");
+        card.GetProperty("$schema").GetString().Should().Be("http://adaptivecards.io/schemas/adaptive-card.json");
+        card.GetProperty("type").GetString().Should().Be("AdaptiveCard");
+        card.GetProperty("version").GetString().Should().Be("1.2");
+
+        Runs(card).Select(run => run.GetProperty("text").GetString())
+            .Should().Equal([AlertText.Title(message), .. AlertText.Lines(message)]);
+        Runs(card).First().GetProperty("weight").GetString().Should().Be("Bolder");
+
+        var action = card.GetProperty("actions").EnumerateArray().Single();
+        action.GetProperty("type").GetString().Should().Be("Action.OpenUrl");
+        action.GetProperty("url").GetString().Should().Be(message.Link);
+    }
+
+    [Fact]
+    public void Teams_shows_a_name_as_it_is_and_mentions_nobody()
+    {
+        const string Name = "**bold** [click](https://evil.test) <at>General</at> @everyone";
+
+        var json = Encoding.UTF8.GetString(ChatPayload.Teams(Message(name: Name)));
+
+        var card = JsonDocument.Parse(json).RootElement.GetProperty("attachments")[0].GetProperty("content");
+        // Teams reads Markdown in a TextBlock but not in a RichTextBlock.
+        card.GetProperty("body").EnumerateArray()
+            .Should().OnlyContain(block => block.GetProperty("type").GetString() == "RichTextBlock");
+        Runs(card).First().GetProperty("text").GetString().Should().Be($"DOWN: {Name}");
+        // A mention takes effect only with an entry in msteams.entities.
+        json.Should().NotContain("msteams").And.NotContain("entities");
+    }
+
+    [Fact]
+    public void The_longest_teams_message_stays_under_the_size_limit()
+    {
+        // The longest name and address, and a cause far longer than checks write, all in
+        // characters that JSON writes at six bytes each.
+        var message = Message(name: new string('é', 200), cause: new string('é', 600)) with
+        {
+            Monitor = new AlertMonitor(MonitorId, new string('é', 200), new string('é', 2048)),
+        };
+
+        ChatPayload.Teams(message).Length.Should().BeLessThan(28 * 1024);
+    }
+
+    [Fact]
+    public void The_text_ends_with_the_link_and_the_lines_leave_it_out()
+    {
+        var message = Message();
+
+        AlertText.Details(message).Should().Be(string.Join('\n', AlertText.Lines(message)) + "\n" + message.Link);
+        AlertText.Lines(message).Should().NotContain(message.Link);
+    }
+
+    private static IEnumerable<JsonElement> Runs(JsonElement card) =>
+        card.GetProperty("body").EnumerateArray().Select(block => block.GetProperty("inlines")[0]);
+
+    [Fact]
     public void A_name_with_line_breaks_stays_on_one_line()
     {
         var message = Message(name: "a\r\nBcc: x@y.z\u2028b\tc");

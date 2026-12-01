@@ -15,7 +15,7 @@ export function UptimeBars({ name, days, firstDay }: Props) {
     `${measured} days have data, and ${failed} of them had failures.`;
 
   return (
-    <div role="img" aria-label={summary} className="flex h-8 gap-px">
+    <div role="img" aria-label={summary} className="flex h-9 gap-px sm:gap-0.5">
       {days.map((uptime, index) => {
         const date = new Date(start + index * DAY_MS).toLocaleDateString(
           undefined,
@@ -26,7 +26,7 @@ export function UptimeBars({ name, days, firstDay }: Props) {
           <span
             key={index}
             title={`${date}: ${uptime === null ? "No data" : `${formatUptime(uptime)} uptime`}`}
-            className={`min-w-0 flex-1 rounded-[1px] ${styleFor(uptime).color}`}
+            className={`min-w-0 flex-1 rounded-xs ${styleFor(uptime).color}`}
           />
         );
       })}

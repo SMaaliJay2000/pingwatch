@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleCheckIcon, CircleXIcon, SendIcon } from "lucide-react";
+import { SendIcon } from "lucide-react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Badge } from "@/components/ui/badge";
@@ -9,9 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import type { Channel, Usage } from "@/lib/types";
-import { problemWith, typeNames } from "./channel-info";
-
-type TestResult = { success: boolean; error: string | null };
+import { problemWith, typeIcons, typeNames } from "./channel-info";
+import { TestOutcome, type TestResult } from "./test-outcome";
 
 export function ChannelCard({
   channel,
@@ -49,12 +48,19 @@ export function ChannelCard({
   const unconfirmed = channel.type === "email" && !channel.isVerified;
   const problem = problemWith(channel, usage);
   const remindersId = `reminders-${channel.id}`;
+  const TypeIcon = typeIcons[channel.type];
 
   return (
     <Card size="sm">
       <CardContent className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/25 dark:text-indigo-200"
+          >
+            <TypeIcon className="size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1 basis-52">
             <p className="flex flex-wrap items-center gap-2 font-medium">
               {typeNames[channel.type]}
               {unconfirmed && (
@@ -90,7 +96,7 @@ export function ChannelCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 border-t pt-3">
           <Checkbox
             id={remindersId}
             checked={channel.sendReminders}
@@ -102,19 +108,8 @@ export function ChannelCard({
           </Label>
         </div>
 
-        {/* Kept on screen so that screen readers hear the result arrive. */}
-        <div role="status" className="text-sm empty:hidden">
-          {test.data && (
-            <p className="flex items-start gap-2">
-              {test.data.success ? (
-                <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <CircleXIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-              )}
-              {test.data.success ? "Test alert sent." : test.data.error}
-            </p>
-          )}
-        </div>
+        <TestOutcome result={test.data} type={channel.type} />
+
         <ProblemAlert error={test.error ?? reminders.error ?? remove.error} />
       </CardContent>
     </Card>

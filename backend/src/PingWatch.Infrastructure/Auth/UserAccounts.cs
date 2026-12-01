@@ -99,6 +99,23 @@ internal sealed class UserAccounts(UserManager<ApplicationUser> userManager, Pin
         return true;
     }
 
+    public async Task<bool> ChangePasswordAsync(
+        Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken)
+    {
+        var result = await userManager.ChangePasswordAsync(
+            await GetRequiredAsync(userId), currentPassword, newPassword);
+
+        if (result.Succeeded)
+        {
+            return true;
+        }
+
+        return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))
+            ? false
+            : throw new InvalidOperationException(
+                $"Could not change the password: {string.Join(", ", result.Errors.Select(e => e.Code))}");
+    }
+
     private async Task<ApplicationUser> GetRequiredAsync(Guid userId) =>
         await userManager.FindByIdAsync(userId.ToString())
         ?? throw new InvalidOperationException($"User {userId} does not exist.");

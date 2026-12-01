@@ -1,9 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon, PencilIcon, PlusIcon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GlobeIcon,
+  PencilIcon,
+  PlusIcon,
+} from "lucide-react";
 import { Link } from "react-router";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { Pill } from "@/components/pill";
 import { ProblemAlert } from "@/components/problem-alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,21 +30,30 @@ function StatusPageCard({ page }: { page: StatusPage }) {
   const count = page.monitors.length;
 
   return (
-    <Card size="sm">
+    <Card size="sm" className="h-full">
       <CardContent className="grid gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/25 dark:text-indigo-200"
+          >
+            <GlobeIcon className="size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1 basis-40">
             <p className="flex flex-wrap items-center gap-2 font-medium">
               <span className="break-all">{page.title}</span>
-              <Badge variant="outline">
+              <Pill
+                tone={page.isPublic ? "good" : "quiet"}
+                icon={page.isPublic ? EyeIcon : EyeOffIcon}
+              >
                 {page.isPublic ? "Published" : "Hidden"}
-              </Badge>
+              </Pill>
             </p>
             <p className="text-sm break-all text-muted-foreground">
               /s/{page.slug} · {count} {count === 1 ? "monitor" : "monitors"}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-wrap gap-2 border-t pt-3">
             {page.isPublic && (
               <Button asChild variant="outline" size="sm">
                 <a href={`/s/${page.slug}`} target="_blank" rel="noreferrer">
@@ -81,28 +99,37 @@ export function StatusPagesPage() {
     );
   }
 
+  const create = (
+    <Button asChild>
+      <Link to="/app/status-pages/new">
+        <PlusIcon />
+        New status page
+      </Link>
+    </Button>
+  );
+
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">Status pages</h1>
-        <Button asChild>
-          <Link to="/app/status-pages/new">
-            <PlusIcon />
-            New status page
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Status pages"
+        description="Public pages that show your visitors what is working."
+      >
+        {pages.data.length > 0 && create}
+      </PageHeader>
 
       <ProblemAlert error={pages.error} onRetry={() => void pages.refetch()} />
 
       {pages.data.length === 0 ? (
-        <p className="text-muted-foreground">
-          A status page shows visitors whether your services are up, with 90
-          days of history.
-        </p>
+        <EmptyState
+          icon={GlobeIcon}
+          title="No status pages yet"
+          text="A status page shows visitors whether your services are up, with 90 days of history."
+        >
+          {create}
+        </EmptyState>
       ) : (
         <>
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] gap-3">
             {pages.data.map((page) => (
               <li key={page.id}>
                 <StatusPageCard page={page} />

@@ -20,6 +20,10 @@ public interface IUserAccounts
 
     Task<bool> ResetPasswordAsync(
         Guid userId, string token, string newPassword, CancellationToken cancellationToken);
+
+    /// <summary>False when the current password is wrong.</summary>
+    Task<bool> ChangePasswordAsync(
+        Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken);
 }
 
 public interface IRefreshTokenStore

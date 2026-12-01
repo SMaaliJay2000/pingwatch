@@ -17,7 +17,8 @@ public sealed record DeliveryContext(
     UptimeMonitor Monitor,
     Incident? Incident,
     PlanTier Plan,
-    bool IsLinked);
+    bool IsLinked,
+    string? TimeZone = null);
 
 /// <summary>The alert queue. Used by the worker, so it works across all accounts.</summary>
 public interface IAlertStore

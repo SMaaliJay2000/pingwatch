@@ -9,9 +9,10 @@ export function UpgradePrompt({ message }: { message: string }) {
     <Alert>
       <SparklesIcon />
       <AlertTitle>Upgrade to do this</AlertTitle>
-      <AlertDescription>
-        <p>{message}</p>
-        <Button asChild size="sm" className="mt-2">
+      {/* The button sits at the far end, and drops below the words when space is short. */}
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+        <span>{message}</span>
+        <Button asChild size="sm">
           <Link to="/app/billing">See plans</Link>
         </Button>
       </AlertDescription>

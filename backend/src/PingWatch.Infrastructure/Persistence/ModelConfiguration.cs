@@ -23,7 +23,20 @@ internal static class ModelConfiguration
             e.ToTable("accounts");
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.BillingCustomerId).HasMaxLength(100);
-            e.HasIndex(x => x.BillingCustomerId).IsUnique();
+            // Not unique: the provider can give two accounts that pay with one email one customer.
+            e.HasIndex(x => x.BillingCustomerId);
+            e.Property(x => x.BillingSubscriptionId).HasMaxLength(100);
+            e.HasIndex(x => x.BillingSubscriptionId).IsUnique();
+            e.Property(x => x.BillingPriceId).HasMaxLength(100);
+            e.Property(x => x.TimeZone).HasMaxLength(TimeZones.MaxLength);
+        });
+
+        builder.Entity<BillingEvent>(e =>
+        {
+            e.ToTable("billing_events");
+            // The key is what makes handling an event idempotent.
+            e.Property(x => x.Id).HasMaxLength(100).ValueGeneratedNever();
+            e.Property(x => x.Type).HasMaxLength(64);
         });
 
         builder.Entity<ApplicationUser>(e =>

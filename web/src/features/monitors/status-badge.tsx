@@ -4,36 +4,22 @@ import {
   CirclePauseIcon,
   CircleXIcon,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/pill";
 import type { MonitorStatus } from "@/lib/types";
 
-// An icon and a word, so colour is never the only signal.
 const styles = {
-  up: {
-    label: "Up",
-    icon: CircleCheckIcon,
-    color: "text-emerald-600 dark:text-emerald-400",
-  },
-  down: { label: "Down", icon: CircleXIcon, color: "text-destructive" },
-  paused: {
-    label: "Paused",
-    icon: CirclePauseIcon,
-    color: "text-muted-foreground",
-  },
-  pending: {
-    label: "Pending",
-    icon: CircleDashedIcon,
-    color: "text-muted-foreground",
-  },
-};
+  up: { label: "Up", icon: CircleCheckIcon, tone: "good" },
+  down: { label: "Down", icon: CircleXIcon, tone: "bad" },
+  paused: { label: "Paused", icon: CirclePauseIcon, tone: "quiet" },
+  pending: { label: "Pending", icon: CircleDashedIcon, tone: "quiet" },
+} as const;
 
 export function StatusBadge({ status }: { status: MonitorStatus }) {
-  const { label, icon: Icon, color } = styles[status];
+  const { label, icon, tone } = styles[status];
 
   return (
-    <Badge variant="outline">
-      <Icon className={color} />
+    <Pill tone={tone} icon={icon}>
       {label}
-    </Badge>
+    </Pill>
   );
 }

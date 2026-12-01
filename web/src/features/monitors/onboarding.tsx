@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RadarIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
@@ -53,8 +54,11 @@ export function Onboarding() {
     create.error instanceof ApiError ? create.error.fieldErrors.url : undefined;
 
   return (
-    <Card className="mx-auto w-full max-w-lg">
-      <CardHeader>
+    <Card className="mx-auto w-full max-w-lg sm:mt-6">
+      <CardHeader className="justify-items-center text-center">
+        <span className="mb-2 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary dark:bg-primary/25 dark:text-indigo-200">
+          <RadarIcon aria-hidden="true" className="size-5" />
+        </span>
         <h2 className="text-lg font-semibold">Add your first monitor</h2>
         <CardDescription>
           Enter a website. We'll check it and alert you if it goes down.

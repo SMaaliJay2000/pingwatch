@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using PingWatch.Application.Billing;
 using PingWatch.Application.Monitors;
 
 namespace PingWatch.Api;
@@ -20,6 +21,7 @@ internal sealed class ApiExceptionFilter(ProblemDetailsFactory problemDetails) :
         {
             ValidationException validation => ValidationProblem(context.HttpContext, validation),
             PlanLimitException limit => PlanLimitProblem(context.HttpContext, limit),
+            BillingException billing => BillingProblem(context.HttpContext, billing),
             _ => null,
         };
 
@@ -49,6 +51,18 @@ internal sealed class ApiExceptionFilter(ProblemDetailsFactory problemDetails) :
 
         return problem;
     }
+
+    private ProblemDetails BillingProblem(HttpContext httpContext, BillingException billing) =>
+        problemDetails.CreateProblemDetails(
+            httpContext,
+            billing.Error switch
+            {
+                BillingError.NotConfigured => StatusCodes.Status503ServiceUnavailable,
+                BillingError.Conflict => StatusCodes.Status409Conflict,
+                _ => StatusCodes.Status502BadGateway,
+            },
+            title: "Billing",
+            detail: billing.Message);
 
     private ProblemDetails PlanLimitProblem(HttpContext httpContext, PlanLimitException limit)
     {

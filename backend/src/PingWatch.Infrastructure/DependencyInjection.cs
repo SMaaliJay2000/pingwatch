@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IUserAccounts, UserAccounts>();
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<IAccountReader, AccountReader>();
+        services.AddScoped<IAccountSettingsStore, AccountSettingsStore>();
         services.AddScoped<IMonitorStore, MonitorStore>();
         services.AddScoped<IMonitorHistory, MonitorHistory>();
         services.AddScoped<IChannelStore, ChannelStore>();
@@ -50,6 +51,7 @@ public static class DependencyInjection
 
     public static IServiceCollection AddSmtpEmail(this IServiceCollection services, SmtpOptions options)
     {
+        options.Validate();
         services.AddSingleton(options);
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
 

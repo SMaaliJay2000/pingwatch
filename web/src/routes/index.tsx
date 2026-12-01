@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { AppLayout } from "@/components/app-layout";
 import { LoginPage } from "@/features/auth/login-page";
 import {
@@ -7,21 +7,42 @@ import {
 } from "@/features/auth/password-pages";
 import { SignupPage } from "@/features/auth/signup-page";
 import { VerifyEmailPage } from "@/features/auth/verify-email-page";
+import { BillingPage } from "@/features/billing/billing-page";
+import { PayPage } from "@/features/billing/pay-page";
 import { ChannelsPage } from "@/features/channels/channels-page";
 import { VerifyChannelPage } from "@/features/channels/verify-channel-page";
 import { IncidentsPage } from "@/features/incidents/incidents-page";
+import { LandingPage } from "@/features/marketing/landing-page";
 import { DashboardPage } from "@/features/monitors/dashboard-page";
 import { MonitorFormPage } from "@/features/monitors/monitor-form-page";
 import { PublicStatusPage } from "@/features/status-pages/public-status-page";
 import { StatusPageFormPage } from "@/features/status-pages/status-page-form-page";
 import { StatusPagesPage } from "@/features/status-pages/status-pages-page";
 import { RequireAuth } from "./require-auth";
-import { ComingSoonPage, NotFoundPage } from "./simple-pages";
+import { NotFoundPage } from "./simple-pages";
+import { SettingsPage } from "@/features/settings/settings-page";
+
+// Long text that few visitors open, so it's loaded on demand.
+const policy = (name: "PrivacyPage" | "TermsPage" | "RefundPage") => ({
+  lazy: async () => ({
+    Component: (await import("@/features/marketing/policy-pages"))[name],
+  }),
+  HydrateFallback: () => (
+    <p role="status" className="p-6 text-muted-foreground">
+      Loading…
+    </p>
+  ),
+});
 
 export const router = createBrowserRouter([
-  { path: "/", element: <Navigate to="/app" replace /> },
+  { path: "/", element: <LandingPage /> },
+  { path: "/privacy", ...policy("PrivacyPage") },
+  { path: "/terms", ...policy("TermsPage") },
+  { path: "/refunds", ...policy("RefundPage") },
   { path: "/signup", element: <SignupPage /> },
   { path: "/login", element: <LoginPage /> },
+  // Paddle's payment link. Public, because its emails send people here.
+  { path: "/pay", element: <PayPage /> },
   // The paths below are the ones in the emails the API sends.
   { path: "/verify-email", element: <VerifyEmailPage /> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
@@ -58,8 +79,8 @@ export const router = createBrowserRouter([
           { path: "status-pages", element: <StatusPagesPage /> },
           { path: "status-pages/new", element: <StatusPageFormPage /> },
           { path: "status-pages/:id/edit", element: <StatusPageFormPage /> },
-          { path: "billing", element: <ComingSoonPage title="Billing" /> },
-          { path: "settings", element: <ComingSoonPage title="Settings" /> },
+          { path: "billing", element: <BillingPage /> },
+          { path: "settings", element: <SettingsPage /> },
         ],
       },
     ],

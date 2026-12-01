@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# Local settings must not be baked into the build.
+.env
+.env.*

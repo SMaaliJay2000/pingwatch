@@ -12,7 +12,6 @@ namespace PingWatch.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AuthController(AuthService auth) : ControllerBase
 {
-    private const string RefreshCookie = "pw_refresh";
 
     [HttpPost("register")]
     [EnableRateLimiting(RateLimitPolicies.AuthEmail)]
@@ -49,7 +48,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     [HttpPost("refresh")]
     public async Task<ActionResult<AccessTokenResponse>> Refresh(CancellationToken cancellationToken)
     {
-        var session = Request.Cookies[RefreshCookie] is { Length: > 0 } token
+        var session = Request.Cookies[RefreshCookie.Name] is { Length: > 0 } token
             ? await auth.RefreshAsync(token, cancellationToken)
             : null;
 
@@ -58,7 +57,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
             return SignedIn(session);
         }
 
-        Response.Cookies.Delete(RefreshCookie, CookieSettings());
+        RefreshCookie.Clear(Response);
         return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Session expired");
     }
 
@@ -66,12 +65,12 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        if (Request.Cookies[RefreshCookie] is { Length: > 0 } token)
+        if (Request.Cookies[RefreshCookie.Name] is { Length: > 0 } token)
         {
             await auth.LogoutAsync(token, cancellationToken);
         }
 
-        Response.Cookies.Delete(RefreshCookie, CookieSettings());
+        RefreshCookie.Clear(Response);
         return NoContent();
     }
 
@@ -94,19 +93,8 @@ public sealed class AuthController(AuthService auth) : ControllerBase
 
     private ActionResult<AccessTokenResponse> SignedIn(AuthSession session)
     {
-        var settings = CookieSettings();
-        settings.Expires = session.RefreshToken.ExpiresAt;
-        Response.Cookies.Append(RefreshCookie, session.RefreshToken.Token, settings);
+        RefreshCookie.Set(Response, session.RefreshToken);
 
         return session.AccessToken;
     }
-
-    // SameSite=Strict is the CSRF defence; the web app and API must share a site (e.g. app. and api.).
-    private static CookieOptions CookieSettings() => new()
-    {
-        HttpOnly = true,
-        Secure = true,
-        SameSite = SameSiteMode.Strict,
-        Path = "/api/v1/auth",
-    };
 }

@@ -14,6 +14,9 @@
     <ProjectReference Include="..\..\src\PingWatch.Api\PingWatch.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\PingWatch.UnitTests\TestCertificate.cs" Link="TestCertificate.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
   </ItemGroup>

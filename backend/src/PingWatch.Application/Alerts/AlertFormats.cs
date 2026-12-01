@@ -3,10 +3,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PingWatch.Domain;
 
 namespace PingWatch.Application.Alerts;
 
-/// <summary>The words of an alert, shared by email, Slack and Discord.</summary>
+/// <summary>The words of an alert, shared by email and the chat channels.</summary>
 public static class AlertText
 {
     public static string Title(AlertMessage message)
@@ -26,14 +27,20 @@ public static class AlertText
         };
     }
 
-    public static string Details(AlertMessage message)
+    public static string Details(AlertMessage message) =>
+        string.Join('\n', [.. Lines(message), message.Link]);
+
+    /// <summary>The lines of <see cref="Details"/> without the link that ends it.</summary>
+    public static IReadOnlyList<string> Lines(AlertMessage message)
     {
         var lines = new List<string> { $"Target: {OneLine(message.Monitor.Target)}" };
+
+        var zone = TimeZones.Find(message.TimeZone);
 
         if (message.Incident is { } incident)
         {
             lines.Add($"Cause: {OneLine(incident.Cause)}");
-            lines.Add($"Started: {Utc(incident.StartedAt)}");
+            lines.Add($"Started: {When(incident.StartedAt, zone)}");
 
             if (message.Event == AlertEvent.StillDown)
             {
@@ -47,11 +54,10 @@ public static class AlertText
 
         if (message.Certificate is { } certificate)
         {
-            lines.Add($"Expires: {Utc(certificate.ExpiresAt)}");
+            lines.Add($"Expires: {When(certificate.ExpiresAt, zone)}");
         }
 
-        lines.Add(message.Link);
-        return string.Join('\n', lines);
+        return lines;
     }
 
     public static string Duration(int seconds)
@@ -73,8 +79,18 @@ public static class AlertText
 
     private static string Count(int number, string unit) => number == 1 ? $"1 {unit}" : $"{number} {unit}s";
 
-    private static string Utc(DateTimeOffset at) =>
-        at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+    // With no zone, or one this system no longer knows, the time is in UTC: an alert must
+    // go out either way. The offset is written out, so the time can't be misread.
+    private static string When(DateTimeOffset at, TimeZoneInfo? zone)
+    {
+        var local = zone is null ? at.ToUniversalTime() : TimeZoneInfo.ConvertTime(at, zone);
+        var offset = local.Offset == TimeSpan.Zero
+            ? "UTC"
+            : (local.Offset < TimeSpan.Zero ? "UTC-" : "UTC+")
+                + local.Offset.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+
+        return $"{local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} {offset}";
+    }
 }
 
 /// <summary>The JSON sent to webhook channels, in the shape SPEC section 7 shows.</summary>
@@ -141,7 +157,7 @@ public static class WebhookPayload
     private sealed record CertificateBody(string ExpiresAt, int DaysLeft);
 }
 
-/// <summary>Bodies for Slack and Discord incoming webhooks.</summary>
+/// <summary>Bodies for Slack, Discord and Microsoft Teams webhooks.</summary>
 public static class ChatPayload
 {
     private const int DiscordLimit = 2_000;
@@ -163,6 +179,43 @@ public static class ChatPayload
             allowed_mentions = new { parse = Array.Empty<string>() },
         });
     }
+
+    // The Adaptive Card message that a Teams workflow expects. Teams reads Markdown in a
+    // TextBlock, so a monitor's name could become a link: a RichTextBlock shows text as it
+    // is. A mention would need a list of who is mentioned, which is never sent.
+    public static byte[] Teams(AlertMessage message)
+    {
+        var title = TeamsLine(new { type = "TextRun", text = AlertText.Title(message), weight = "Bolder" });
+        var lines = AlertText.Lines(message)
+            .Select((line, index) => TeamsLine(
+                new { type = "TextRun", text = line }, index == 0 ? "Default" : "None"));
+
+        var card = new Dictionary<string, object>
+        {
+            ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
+            ["type"] = "AdaptiveCard",
+            ["version"] = "1.2",
+            ["body"] = (object[])[title, .. lines],
+            ["actions"] = new[] { new { type = "Action.OpenUrl", title = "Open in PingWatch", url = message.Link } },
+        };
+
+        return JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    contentUrl = (string?)null,
+                    content = card,
+                },
+            },
+        });
+    }
+
+    private static object TeamsLine(object run, string spacing = "Default") =>
+        new { type = "RichTextBlock", spacing, inlines = new[] { run } };
 
     private static string Text(AlertMessage message) =>
         $"{AlertText.Title(message)}\n{AlertText.Details(message)}";

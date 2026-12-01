@@ -82,6 +82,18 @@ export function SignupPage() {
         <Button type="submit" disabled={signUp.isPending}>
           {signUp.isPending ? "Creating…" : "Create account"}
         </Button>
+        {/* A new tab, so that reading them doesn't clear what has been typed. */}
+        <p className="text-center text-xs text-muted-foreground">
+          By creating an account you agree to our{" "}
+          <Link className="underline" to="/terms" target="_blank">
+            terms of service
+          </Link>
+          . Our{" "}
+          <Link className="underline" to="/privacy" target="_blank">
+            privacy policy
+          </Link>{" "}
+          explains how we handle your data.
+        </p>
       </form>
     </AuthCard>
   );

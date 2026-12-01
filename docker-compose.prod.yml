@@ -1,0 +1,168 @@
+# Production: Caddy, the API, the worker, PostgreSQL and the daily backup on one server.
+# Settings come from a .env file beside this one. Start from deploy/prod.env.example.
+# See docs/DEPLOY.md.
+name: pingwatch-prod
+
+x-logging:
+  &logging # Without a limit, container logs grow until the disk is full.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-app-settings: &app-settings
+  ConnectionStrings__Default: Host=postgres;Database=pingwatch;Username=pingwatch;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  # The address people open. Email links and the allowed CORS origin come from it.
+  App__BaseUrl: ${APP_URL:-https://${DOMAIN:-}}
+  Smtp__Host: ${SMTP_HOST:?Set SMTP_HOST in .env}
+  Smtp__Port: ${SMTP_PORT:-587}
+  Smtp__From: ${SMTP_FROM:?Set SMTP_FROM in .env}
+  Smtp__Username: ${SMTP_USERNAME:-}
+  Smtp__Password: ${SMTP_PASSWORD:-}
+  Smtp__UseTls: ${SMTP_USE_TLS:-true}
+  DataProtection__KeysPath: /keys
+  DataProtection__CertificatePath: /run/secrets/dataprotection.pfx
+  DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD:?Set DATA_PROTECTION_CERT_PASSWORD in .env}
+
+x-app-volumes:
+  &app-volumes # Shared: the API encrypts channel settings and the worker reads them.
+  - keys:/keys
+  - logs:/logs
+  - type: bind
+    source: ${DATA_PROTECTION_CERT_FILE:-./secrets/dataprotection.pfx}
+    target: /run/secrets/dataprotection.pfx
+    read_only: true
+    bind:
+      # Don't create an empty folder for a missing certificate. Docker Desktop may do so
+      # anyway; the API and worker then stop and say there is no certificate file.
+      create_host_path: false
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: pingwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: pingwatch
+    # No published port: only the other containers can reach the database.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pingwatch -d pingwatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: ghcr.io/${GHCR_OWNER:-local}/pingwatch-api:${IMAGE_TAG:-latest}
+    build:
+      context: ./backend
+      dockerfile: src/PingWatch.Api/Dockerfile
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      <<: *app-settings
+      Database__MigrateOnStartup: "true"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      # Caddy's address, fixed below. Only it may say who the visitor is.
+      ReverseProxy__Address: 172.30.57.10
+      LogFile__Path: /logs/api-.log
+      # All empty means billing is switched off.
+      Paddle__Environment: ${PADDLE_ENVIRONMENT:-}
+      Paddle__ApiKey: ${PADDLE_API_KEY:-}
+      Paddle__WebhookSecret: ${PADDLE_WEBHOOK_SECRET:-}
+      Paddle__Prices__StarterMonthly: ${PADDLE_PRICE_STARTER_MONTHLY:-}
+      Paddle__Prices__StarterYearly: ${PADDLE_PRICE_STARTER_YEARLY:-}
+      Paddle__Prices__ProMonthly: ${PADDLE_PRICE_PRO_MONTHLY:-}
+      Paddle__Prices__ProYearly: ${PADDLE_PRICE_PRO_YEARLY:-}
+    volumes: *app-volumes
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    image: ghcr.io/${GHCR_OWNER:-local}/pingwatch-worker:${IMAGE_TAG:-latest}
+    build:
+      context: ./backend
+      dockerfile: src/PingWatch.Worker/Dockerfile
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      <<: *app-settings
+      LogFile__Path: /logs/worker-.log
+      # Emailed if the check scheduler stops. Optional.
+      Monitoring__AlertEmail: ${ALERT_EMAIL:-}
+    volumes: *app-volumes
+    depends_on:
+      # Healthy means the API has finished the database migrations.
+      api:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/${GHCR_OWNER:-local}/pingwatch-web:${IMAGE_TAG:-latest}
+    build:
+      context: ./web
+      args:
+        VITE_PADDLE_CLIENT_TOKEN: ${VITE_PADDLE_CLIENT_TOKEN:-}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-${DOMAIN:?Set DOMAIN in .env}}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      # Certificates. Losing these means asking for new ones, which is rate limited.
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.57.10
+    depends_on:
+      - api
+
+  backup:
+    image: ghcr.io/${GHCR_OWNER:-local}/pingwatch-backup:${IMAGE_TAG:-latest}
+    build:
+      context: ./deploy/backup
+    restart: unless-stopped
+    logging: *logging
+    # Lets "docker stop" interrupt the wait for the next run.
+    init: true
+    environment:
+      PGHOST: postgres
+      PGUSER: pingwatch
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: pingwatch
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE in .env}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
+      S3_PREFIX: ${S3_PREFIX:-pingwatch}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY in .env}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+    volumes:
+      - keys:/keys:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.57.0/24
+          # Other containers get addresses from here, so none can take Caddy's.
+          ip_range: 172.30.57.128/25
+
+volumes:
+  pgdata:
+  keys:
+  logs:
+  caddy_data:
+  caddy_config:

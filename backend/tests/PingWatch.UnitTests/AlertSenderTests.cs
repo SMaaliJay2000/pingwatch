@@ -68,6 +68,22 @@ public class AlertSenderTests
             .Should().StartWith("DOWN: Client site\n");
     }
 
+    [Fact]
+    public async Task A_teams_workflow_gets_the_card_at_its_exact_address()
+    {
+        // A workflow answers 202. Its address is signed, so the query must arrive unchanged.
+        await using var server = new TestHttpServer(_ => new Reply(202));
+        await using var services = Senders();
+        const string Path = "/workflows/1/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sig=a-b_c";
+
+        await SendAsync(services, AlertChannelType.Teams, new ChannelConfig(Url: server.Url(Path)));
+
+        var request = server.Received.Single();
+        request.Line.Should().Be($"POST {Path}");
+        request.Headers["Content-Type"].Should().Be("application/json; charset=utf-8");
+        request.Body.Should().Be(Encoding.UTF8.GetString(ChatPayload.Teams(Down)));
+    }
+
     [Theory]
     [InlineData(404)]
     [InlineData(500)]
@@ -101,6 +117,7 @@ public class AlertSenderTests
     [InlineData(AlertChannelType.Webhook)]
     [InlineData(AlertChannelType.Slack)]
     [InlineData(AlertChannelType.Discord)]
+    [InlineData(AlertChannelType.Teams)]
     public async Task Alerts_cannot_reach_internal_addresses(AlertChannelType type)
     {
         await using var server = new TestHttpServer(_ => new Reply());
@@ -207,6 +224,7 @@ public class AlertSenderTests
         services.GetServices<IAlertSender>().Select(s => s.Type).Should().BeEquivalentTo(
         [
             AlertChannelType.Email, AlertChannelType.Webhook, AlertChannelType.Slack, AlertChannelType.Discord,
+            AlertChannelType.Teams,
         ]);
     }
 
@@ -306,16 +324,31 @@ public class ChannelProtectorTests : IDisposable
         add.Should().Throw<InvalidOperationException>().WithMessage("*DataProtection:KeysPath*");
     }
 
-    private static IChannelProtector Protector(ServiceProvider services) =>
-        services.GetRequiredService<IChannelProtector>();
-
-    private ServiceProvider Services()
+    [Fact]
+    public void Outside_development_a_certificate_is_required()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [AlertingRegistration.KeysPathSetting] = _keys.FullName,
             })
+            .Build();
+
+        var add = () => new ServiceCollection().AddChannelProtection(configuration, isDevelopment: false);
+
+        add.Should().Throw<InvalidOperationException>().WithMessage("*DataProtection:CertificatePath*");
+    }
+
+    private static IChannelProtector Protector(ServiceProvider services) =>
+        services.GetRequiredService<IChannelProtector>();
+
+    // One certificate for the test, as the API and the worker share one.
+    private Dictionary<string, string?>? _settings;
+
+    private ServiceProvider Services()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(_settings ??= TestCertificate.KeySettings(_keys))
             .Build();
 
         return new ServiceCollection()

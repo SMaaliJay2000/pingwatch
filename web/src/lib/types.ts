@@ -4,7 +4,7 @@ export type MonitorType = "http" | "keyword" | "tcp" | "ssl";
 export type MonitorStatus = "pending" | "up" | "down" | "paused";
 export type CheckMethod = "get" | "head" | "post";
 export type KeywordMode = "contains" | "not_contains";
-export type ChannelType = "email" | "webhook" | "slack" | "discord";
+export type ChannelType = "email" | "webhook" | "slack" | "discord" | "teams";
 export type PlanTier = "free" | "starter" | "pro";
 export type StatsRange = "24h" | "7d" | "30d" | "90d";
 
@@ -40,14 +40,59 @@ export type Channel = {
   sendReminders: boolean;
 };
 
-export type Account = { id: string; name: string; plan: PlanTier };
+export type Account = {
+  id: string;
+  name: string;
+  plan: PlanTier;
+  /** An IANA id, or null until the user chooses one. */
+  timeZone: string | null;
+  email: string | null;
+};
 
 export type Usage = {
   plan: PlanTier;
   monitors: { used: number; limit: number };
   statusPages: { used: number; limit: number };
   minIntervalSec: number;
+  retentionDays: number;
   alertChannels: string[];
+};
+
+export type SubscriptionStatus =
+  | "none"
+  | "active"
+  | "past_due"
+  | "cancelled"
+  | "expired"
+  | "paused";
+
+export type BillingInterval = "monthly" | "yearly";
+
+export type PlanChoice = {
+  plan: Exclude<PlanTier, "free">;
+  interval: BillingInterval;
+};
+
+export type Billing = {
+  /** False when the server has no billing provider set up. */
+  enabled: boolean;
+  plan: PlanTier;
+  status: SubscriptionStatus;
+  interval: BillingInterval | null;
+  /** Set when the subscription is due to be cancelled. */
+  endsAt: string | null;
+  canSubscribe: boolean;
+  canChangePlan: boolean;
+  canManage: boolean;
+};
+
+export type Checkout = { url: string; transactionId: string };
+
+export type ChangePreview = {
+  action: "charge" | "credit";
+  /** In the currency's smallest unit, such as cents. */
+  amount: number;
+  currencyCode: string;
 };
 
 export type Paged<T> = {

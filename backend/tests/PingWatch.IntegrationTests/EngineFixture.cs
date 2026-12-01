@@ -54,12 +54,7 @@ public sealed class EngineFixture : IAsyncLifetime
         services.AddScoped<AlertPlanner>();
         services.AddScoped<AlertDeliveryProcessor>();
         services.AddChannelProtection(
-            new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    [AlertingRegistration.KeysPathSetting] = _keys.FullName,
-                })
-                .Build(),
+            new ConfigurationBuilder().AddInMemoryCollection(TestCertificate.KeySettings(_keys)).Build(),
             isDevelopment: false);
         services.AddSingleton<IAlertSender>(Sender);
         services.AddSingleton(new AuthLinkOptions("https://app.test"));

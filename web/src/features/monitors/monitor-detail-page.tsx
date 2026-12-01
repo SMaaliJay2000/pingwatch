@@ -1,8 +1,11 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { ClockAlertIcon } from "lucide-react";
+import { ClockAlertIcon, ClockIcon, RefreshCwIcon, SearchXIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { ProblemAlert } from "@/components/problem-alert";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,14 +46,15 @@ export function MonitorDetailPage() {
 
   if (monitor.error instanceof ApiError && monitor.error.status === 404) {
     return (
-      <>
-        <h1 className="text-2xl font-semibold">Monitor not found</h1>
-        <p>
-          <Link className="underline" to="/app">
-            Back to the dashboard
-          </Link>
-        </p>
-      </>
+      <EmptyState
+        icon={SearchXIcon}
+        title="Monitor not found"
+        text="It may have been deleted."
+      >
+        <Button asChild variant="outline">
+          <Link to="/app">Back to the dashboard</Link>
+        </Button>
+      </EmptyState>
     );
   }
 
@@ -106,24 +110,36 @@ function Detail({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-3">
-            <h1 className="truncate text-2xl font-semibold">{monitor.name}</h1>
+      <PageHeader
+        back={{ to: "/app", label: "Monitors" }}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="min-w-0 break-words">{monitor.name}</span>
             <StatusBadge status={monitor.status} />
-          </div>
-          <p className="break-all text-muted-foreground">
-            {monitor.url ?? `${monitor.host}:${monitor.port}`}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {formatInterval(monitor.intervalSec)}.{" "}
-            {monitor.lastCheckedAt
-              ? `Last checked ${timeAgo(monitor.lastCheckedAt, asOf)}.`
-              : "Not checked yet."}
-          </p>
-        </div>
+          </span>
+        }
+        description={
+          <>
+            <span className="block break-all">
+              {monitor.url ?? `${monitor.host}:${monitor.port}`}
+            </span>
+            <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              <span className="flex items-center gap-1.5">
+                <RefreshCwIcon aria-hidden="true" className="size-3.5" />
+                {formatInterval(monitor.intervalSec)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <ClockIcon aria-hidden="true" className="size-3.5" />
+                {monitor.lastCheckedAt
+                  ? `Last checked ${timeAgo(monitor.lastCheckedAt, asOf)}`
+                  : "Not checked yet"}
+              </span>
+            </span>
+          </>
+        }
+      >
         <MonitorActions monitor={monitor} />
-      </div>
+      </PageHeader>
 
       <ProblemAlert error={error} />
 
@@ -143,7 +159,7 @@ function Detail({
           <Card key={value} size="sm">
             <CardContent>
               <dt className="text-sm text-muted-foreground">Uptime, {label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">
+              <dd className="text-2xl font-semibold tracking-tight tabular-nums">
                 {stats[index].data
                   ? formatUptime(stats[index].data.uptimePct)
                   : "…"}
@@ -158,24 +174,20 @@ function Detail({
           <CardTitle>
             <h2>Average response time</h2>
           </CardTitle>
-          <div role="group" aria-label="Chart period" className="flex gap-1">
-            {ranges.map(({ value, label }) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={range === value ? "secondary" : "ghost"}
-                aria-pressed={range === value}
-                onClick={() => setRange(value)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Chart period"
+            options={ranges}
+            value={range}
+            onChange={setRange}
+          />
         </CardHeader>
         <CardContent>
           <ProblemAlert error={selected.error} />
           {selected.data ? (
-            <ResponseTimeChart stats={selected.data} />
+            <ResponseTimeChart
+              stats={selected.data}
+              intervalSec={monitor.intervalSec}
+            />
           ) : (
             !selected.error && <Skeleton className="h-64 w-full" />
           )}

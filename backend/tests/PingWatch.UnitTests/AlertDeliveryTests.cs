@@ -258,6 +258,21 @@ public class ChannelValidatorTests
     [InlineData(AlertChannelType.Discord, "https://discordapp.com/api/webhooks/1/x", true)]
     [InlineData(AlertChannelType.Discord, "https://discord.com/channels/1", false)]
     [InlineData(AlertChannelType.Discord, "https://evil.test/api/webhooks/1/x", false)]
+    [InlineData(AlertChannelType.Teams,
+        "https://default0000.1a.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/"
+        + "0a1b/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=abc", true)]
+    [InlineData(AlertChannelType.Teams,
+        "https://prod-12.westus.logic.azure.com:443/workflows/0a1b/triggers/manual/paths/invoke?sig=abc", true)]
+    [InlineData(AlertChannelType.Teams, "HTTPS://X.ENVIRONMENT.API.POWERPLATFORM.COM/workflows/1?sig=a", true)]
+    [InlineData(AlertChannelType.Teams, "http://x.environment.api.powerplatform.com/workflows/1?sig=a", false)]
+    // The retired Office 365 connector, and a link to a channel rather than to a webhook.
+    [InlineData(AlertChannelType.Teams, "https://contoso.webhook.office.com/webhookb2/a/IncomingWebhook/b", false)]
+    [InlineData(AlertChannelType.Teams, "https://teams.microsoft.com/l/channel/19%3Aabc/General", false)]
+    [InlineData(AlertChannelType.Teams, "https://x.logic.azure.com.evil.test/workflows/1", false)]
+    [InlineData(AlertChannelType.Teams, "https://evilapi.powerplatform.com/workflows/1", false)]
+    [InlineData(AlertChannelType.Teams, "https://evil.test/?u=.logic.azure.com", false)]
+    [InlineData(AlertChannelType.Teams, "https://user:pass@x.logic.azure.com/workflows/1", false)]
+    [InlineData(AlertChannelType.Teams, null, false)]
     public void Each_url_channel_takes_its_own_kind_of_url(AlertChannelType type, string? url, bool valid)
     {
         IsValid(new ChannelRequest(type, Url: url)).Should().Be(valid);

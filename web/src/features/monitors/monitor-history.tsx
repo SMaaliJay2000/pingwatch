@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheckIcon, CircleXIcon } from "lucide-react";
 import { ProblemAlert } from "@/components/problem-alert";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/pill";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -14,10 +14,13 @@ import {
 import { api } from "@/lib/api";
 import { formatDateTime, formatDuration, formatMs } from "@/lib/format";
 import type { CheckResult, Incident, Paged } from "@/lib/types";
+import { useTimeZone } from "@/lib/account";
 
 type Props = { monitorId: string };
 
 export function IncidentList({ monitorId }: Props) {
+  const timeZone = useTimeZone();
+
   const incidents = useQuery({
     queryKey: ["monitors", monitorId, "incidents"],
     queryFn: () =>
@@ -48,7 +51,9 @@ export function IncidentList({ monitorId }: Props) {
             <TableBody>
               {incidents.data.items.map((incident) => (
                 <TableRow key={incident.id}>
-                  <TableCell>{formatDateTime(incident.startedAt)}</TableCell>
+                  <TableCell>
+                    {formatDateTime(incident.startedAt, timeZone)}
+                  </TableCell>
                   <TableCell className="max-w-80 whitespace-normal">
                     {incident.cause}
                   </TableCell>
@@ -68,6 +73,8 @@ export function IncidentList({ monitorId }: Props) {
 }
 
 export function RecentChecks({ monitorId }: Props) {
+  const timeZone = useTimeZone();
+
   const checks = useQuery({
     queryKey: ["monitors", monitorId, "results"],
     queryFn: () =>
@@ -100,16 +107,16 @@ export function RecentChecks({ monitorId }: Props) {
             <TableBody>
               {checks.data.items.map((check) => (
                 <TableRow key={check.checkedAt}>
-                  <TableCell>{formatDateTime(check.checkedAt)}</TableCell>
                   <TableCell>
-                    <Badge variant="outline">
-                      {check.isUp ? (
-                        <CircleCheckIcon className="text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <CircleXIcon className="text-destructive" />
-                      )}
+                    {formatDateTime(check.checkedAt, timeZone)}
+                  </TableCell>
+                  <TableCell>
+                    <Pill
+                      tone={check.isUp ? "good" : "bad"}
+                      icon={check.isUp ? CircleCheckIcon : CircleXIcon}
+                    >
                       {check.isUp ? "Passed" : "Failed"}
-                    </Badge>
+                    </Pill>
                   </TableCell>
                   <TableCell>{check.statusCode ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">
