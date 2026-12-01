@@ -23,7 +23,7 @@ const features = [
   {
     icon: BellRingIcon,
     title: "Alerts where you'll see them",
-    text: "Hear when something goes down, get reminders while it stays down, and hear when it recovers. By email, and on paid plans by webhook, Slack or Discord.",
+    text: "Hear when something goes down, get reminders while it stays down, and hear when it recovers. By email, on paid plans by webhook, Slack or Discord, and on Pro by Microsoft Teams.",
   },
   {
     icon: GlobeIcon,

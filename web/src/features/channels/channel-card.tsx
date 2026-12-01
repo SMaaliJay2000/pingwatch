@@ -111,7 +111,12 @@ export function ChannelCard({
               ) : (
                 <CircleXIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
               )}
-              {test.data.success ? "Test alert sent." : test.data.error}
+              {!test.data.success
+                ? test.data.error
+                : channel.type === "teams"
+                  ? // Teams answers before the workflow has run, so it can still fail.
+                    "Test alert accepted. Check that it appears in Teams."
+                  : "Test alert sent."}
             </p>
           )}
         </div>

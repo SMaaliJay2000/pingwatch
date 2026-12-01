@@ -281,7 +281,7 @@ export function BillingPage() {
           for. Then the Free limits apply. If more than {plans.free.monitors}{" "}
           monitors are active, the newest are paused. Check history older than{" "}
           {historyLength(plans.free.retentionDays)} is deleted. Monitors that
-          only used webhook, Slack or Discord alerts email you instead.
+          only used webhook or chat alerts email you instead.
         </p>
       </div>
 

@@ -38,6 +38,9 @@ function losses(choice: PlanChoice, usage: Usage) {
     next.retentionDays < usage.retentionDays &&
       `Check history older than ${historyLength(next.retentionDays)} will be deleted at the next nightly cleanup. Daily uptime totals are kept.`,
     `Checks will run no more often than ${checkFrequency(next.minIntervalSec)}.`,
+    // Only Pro has Teams, so any smaller plan loses it.
+    usage.alertChannels.includes("teams") &&
+      "Microsoft Teams alerts will stop. Monitors with no other alerts will email you instead.",
   ].filter((line) => line !== false);
 }
 

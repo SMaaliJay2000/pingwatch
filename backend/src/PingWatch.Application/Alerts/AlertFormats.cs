@@ -7,7 +7,7 @@ using PingWatch.Domain;
 
 namespace PingWatch.Application.Alerts;
 
-/// <summary>The words of an alert, shared by email, Slack and Discord.</summary>
+/// <summary>The words of an alert, shared by email and the chat channels.</summary>
 public static class AlertText
 {
     public static string Title(AlertMessage message)
@@ -27,7 +27,11 @@ public static class AlertText
         };
     }
 
-    public static string Details(AlertMessage message)
+    public static string Details(AlertMessage message) =>
+        string.Join('\n', [.. Lines(message), message.Link]);
+
+    /// <summary>The lines of <see cref="Details"/> without the link that ends it.</summary>
+    public static IReadOnlyList<string> Lines(AlertMessage message)
     {
         var lines = new List<string> { $"Target: {OneLine(message.Monitor.Target)}" };
 
@@ -53,8 +57,7 @@ public static class AlertText
             lines.Add($"Expires: {When(certificate.ExpiresAt, zone)}");
         }
 
-        lines.Add(message.Link);
-        return string.Join('\n', lines);
+        return lines;
     }
 
     public static string Duration(int seconds)
@@ -154,7 +157,7 @@ public static class WebhookPayload
     private sealed record CertificateBody(string ExpiresAt, int DaysLeft);
 }
 
-/// <summary>Bodies for Slack and Discord incoming webhooks.</summary>
+/// <summary>Bodies for Slack, Discord and Microsoft Teams webhooks.</summary>
 public static class ChatPayload
 {
     private const int DiscordLimit = 2_000;
@@ -176,6 +179,43 @@ public static class ChatPayload
             allowed_mentions = new { parse = Array.Empty<string>() },
         });
     }
+
+    // The Adaptive Card message that a Teams workflow expects. Teams reads Markdown in a
+    // TextBlock, so a monitor's name could become a link: a RichTextBlock shows text as it
+    // is. A mention would need a list of who is mentioned, which is never sent.
+    public static byte[] Teams(AlertMessage message)
+    {
+        var title = TeamsLine(new { type = "TextRun", text = AlertText.Title(message), weight = "Bolder" });
+        var lines = AlertText.Lines(message)
+            .Select((line, index) => TeamsLine(
+                new { type = "TextRun", text = line }, index == 0 ? "Default" : "None"));
+
+        var card = new Dictionary<string, object>
+        {
+            ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
+            ["type"] = "AdaptiveCard",
+            ["version"] = "1.2",
+            ["body"] = (object[])[title, .. lines],
+            ["actions"] = new[] { new { type = "Action.OpenUrl", title = "Open in PingWatch", url = message.Link } },
+        };
+
+        return JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    contentUrl = (string?)null,
+                    content = card,
+                },
+            },
+        });
+    }
+
+    private static object TeamsLine(object run, string spacing = "Default") =>
+        new { type = "RichTextBlock", spacing, inlines = new[] { run } };
 
     private static string Text(AlertMessage message) =>
         $"{AlertText.Title(message)}\n{AlertText.Details(message)}";

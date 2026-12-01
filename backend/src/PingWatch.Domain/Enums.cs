@@ -14,6 +14,6 @@ public enum CheckMethod { Get, Head, Post }
 
 public enum KeywordMode { Contains, NotContains }
 
-public enum AlertChannelType { Email, Webhook, Slack, Discord, Telegram, Sms }
+public enum AlertChannelType { Email, Webhook, Slack, Discord, Telegram, Sms, Teams }
 
 public enum AlertType { Down, Up, SslWarning }

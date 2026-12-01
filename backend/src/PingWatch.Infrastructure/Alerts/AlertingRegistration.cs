@@ -61,7 +61,7 @@ public static class AlertingRegistration
         return services;
     }
 
-    /// <summary>The four senders. Email also needs an IEmailSender.</summary>
+    /// <summary>A sender for each channel type in use. Email also needs an IEmailSender.</summary>
     public static IServiceCollection AddAlertSenders(this IServiceCollection services)
     {
         services.AddSsrfGuard();
@@ -77,6 +77,7 @@ public static class AlertingRegistration
         services.AddTransient<IAlertSender, WebhookAlertSender>();
         services.AddTransient<IAlertSender, SlackAlertSender>();
         services.AddTransient<IAlertSender, DiscordAlertSender>();
+        services.AddTransient<IAlertSender, TeamsAlertSender>();        
 
         return services;
     }

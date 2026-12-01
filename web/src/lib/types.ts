@@ -4,7 +4,7 @@ export type MonitorType = "http" | "keyword" | "tcp" | "ssl";
 export type MonitorStatus = "pending" | "up" | "down" | "paused";
 export type CheckMethod = "get" | "head" | "post";
 export type KeywordMode = "contains" | "not_contains";
-export type ChannelType = "email" | "webhook" | "slack" | "discord";
+export type ChannelType = "email" | "webhook" | "slack" | "discord" | "teams";
 export type PlanTier = "free" | "starter" | "pro";
 export type StatsRange = "24h" | "7d" | "30d" | "90d";
 

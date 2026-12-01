@@ -84,7 +84,7 @@ export function ProfileForm({ account }: { account: Account }) {
           <FormField
             label="Time zone"
             error={errors.timeZone?.message}
-            hint="For times in this dashboard and in email, Slack and Discord alerts. Webhooks and daily uptime stay in UTC."
+            hint="For times in this dashboard and in email and chat alerts. Webhooks and daily uptime stay in UTC."
           >
             {(control) => (
               <NativeSelect

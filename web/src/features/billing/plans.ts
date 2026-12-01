@@ -31,7 +31,7 @@ export const plans = {
     minIntervalSec: 30,
     retentionDays: 365,
     statusPages: 10,
-    alerts: "Email, webhook, Slack and Discord alerts",
+    alerts: "Email, webhook, Slack, Discord and Microsoft Teams alerts",
     rank: 2,
   },
 } satisfies Record<PlanTier, unknown>;

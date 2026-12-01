@@ -123,6 +123,27 @@ public class BillingDowngradeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Moving_from_pro_to_starter_gives_a_teams_only_monitor_the_owners_email()
+    {
+        var user = await factory.NewUserAsync();
+        var subscription = await factory.SubscribeAsync(user);
+        var teams = await CreateChannelAsync(user, new
+        {
+            type = "teams", url = "https://x.environment.api.powerplatform.com/workflows/1?sig=a",
+        });
+        var teamsOnly = await user.CreateMonitorAsync(new
+        {
+            name = "Teams only", type = "http", url = "https://example.com", channelIds = new[] { teams },
+        });
+
+        await factory.ShouldAcceptAsync(subscription.Event(2, price: FakePaddle.StarterMonthly));
+
+        var channels = (await user.Client.GetJsonAsync("/api/v1/channels")).EnumerateArray().ToList();
+        var email = channels.Single(c => c.String("type") == "email").GetProperty("id").GetGuid();
+        (await ChannelsOfAsync(user, teamsOnly)).Should().BeEquivalentTo([teams, email]);
+    }
+
+    [Fact]
     public async Task An_existing_owner_email_channel_is_reused_and_covered_monitors_are_left_alone()
     {
         var user = await factory.NewUserAsync();

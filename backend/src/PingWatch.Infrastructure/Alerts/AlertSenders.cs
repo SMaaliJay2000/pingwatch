@@ -102,6 +102,14 @@ internal sealed class DiscordAlertSender(IHttpClientFactory clients) : IAlertSen
         AlertHttp.PostJsonAsync(clients, config.Url!, ChatPayload.Discord(message), null, cancellationToken);
 }
 
+internal sealed class TeamsAlertSender(IHttpClientFactory clients) : IAlertSender
+{
+    public AlertChannelType Type => AlertChannelType.Teams;
+
+    public Task SendAsync(ChannelConfig config, AlertMessage message, CancellationToken cancellationToken) =>
+        AlertHttp.PostJsonAsync(clients, config.Url!, ChatPayload.Teams(message), null, cancellationToken);
+}
+
 internal sealed class EmailAlertSender(IEmailSender email, ILogger<EmailAlertSender> logger) : IAlertSender
 {
     public AlertChannelType Type => AlertChannelType.Email;

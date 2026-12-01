@@ -15,7 +15,7 @@ public sealed record ChannelRequest(
     string? Secret = null,
     bool? SendReminders = null);
 
-/// <summary><paramref name="Url"/> is masked: anyone holding a Slack or Discord URL can post to it.</summary>
+/// <summary><paramref name="Url"/> is masked: anyone holding a chat webhook URL can post to it.</summary>
 public sealed record ChannelResponse(
     Guid Id,
     AlertChannelType Type,
@@ -84,7 +84,24 @@ public sealed class ChannelValidator : AbstractValidator<ChannelRequest>
                     && uri.AbsolutePath.StartsWith("/api/webhooks/", StringComparison.Ordinal))
                 .WithMessage("Paste a Discord webhook URL (https://discord.com/api/webhooks/...).");
         });
+
+        When(x => x.Type is AlertChannelType.Teams, () =>
+        {
+            RuleFor(x => x.Url)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty()
+                .MaximumLength(2048)
+                .Must(BeTeamsWorkflowUrl)
+                .WithMessage("Paste the webhook URL of a Teams workflow. Old connector links no longer work.");
+        });
     }
+
+    // Teams webhooks are Power Automate workflows. The older ones, on webhook.office.com,
+    // were switched off in May 2026.
+    private static bool BeTeamsWorkflowUrl(string? value) =>
+        Parse(value) is { Scheme: "https" } uri
+        && (uri.Host.EndsWith(".api.powerplatform.com", StringComparison.Ordinal)
+            || uri.Host.EndsWith(".logic.azure.com", StringComparison.Ordinal));
 
     private static bool BeOneAddress(string? value) =>
         MailAddress.TryCreate(value, out var address) && address.Address == value;

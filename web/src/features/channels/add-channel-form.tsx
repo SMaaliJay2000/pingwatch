@@ -13,7 +13,7 @@ import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
 import type { Channel, ChannelType, Usage } from "@/lib/types";
 import { zodResolver } from "@/lib/zod-resolver";
-import { typeNames } from "./channel-info";
+import { plansWith, typeNames } from "./channel-info";
 import {
   channelSchema,
   emptyChannel,
@@ -82,7 +82,9 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                 {types.map((value) => (
                   <NativeSelectOption key={value} value={value}>
                     {typeNames[value]}
-                    {usage.alertChannels.includes(value) ? "" : " (paid plans)"}
+                    {usage.alertChannels.includes(value)
+                      ? ""
+                      : ` (${plansWith(value)})`}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
@@ -115,6 +117,11 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                   key="url"
                   label="Webhook URL"
                   error={errors.url?.message}
+                  hint={
+                    type === "teams"
+                      ? "In Teams, open the channel's … menu, choose Workflows, then “Send webhook alerts to a channel”. The workflow must let anyone trigger it."
+                      : undefined
+                  }
                 >
                   {(control) => (
                     <Input

@@ -5,7 +5,12 @@ export const typeNames: Record<ChannelType, string> = {
   webhook: "Webhook",
   slack: "Slack",
   discord: "Discord",
+  teams: "Microsoft Teams",
 };
+
+/** Which plans to name beside a type the current plan lacks. */
+export const plansWith = (type: ChannelType) =>
+  type === "teams" ? "Pro plan" : "paid plans";
 
 /** Why a channel gets nothing at the moment, if it doesn't. */
 export function problemWith(channel: Channel, usage: Usage) {
