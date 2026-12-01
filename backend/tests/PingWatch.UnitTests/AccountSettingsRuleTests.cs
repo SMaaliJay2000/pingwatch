@@ -16,6 +16,42 @@ public class TimeZoneTests
     [InlineData("Asia/Calcutta")]
     public void Iana_ids_are_accepted(string id) => TimeZones.Find(id).Should().NotBeNull();
 
+    // The names browsers offer that Ubuntu 24.04 ships only in its tzdata-legacy package,
+    // so this must pass on a machine without it, such as GitHub's.
+    [Theory]
+    [InlineData("Africa/Asmera", "Africa/Asmara")]
+    [InlineData("America/Buenos_Aires", "America/Argentina/Buenos_Aires")]
+    [InlineData("America/Catamarca", "America/Argentina/Catamarca")]
+    [InlineData("America/Cordoba", "America/Argentina/Cordoba")]
+    [InlineData("America/Godthab", "America/Nuuk")]
+    [InlineData("America/Indianapolis", "America/Indiana/Indianapolis")]
+    [InlineData("America/Jujuy", "America/Argentina/Jujuy")]
+    [InlineData("America/Louisville", "America/Kentucky/Louisville")]
+    [InlineData("America/Mendoza", "America/Argentina/Mendoza")]
+    [InlineData("Asia/Calcutta", "Asia/Kolkata")]
+    [InlineData("Asia/Katmandu", "Asia/Kathmandu")]
+    [InlineData("Asia/Rangoon", "Asia/Yangon")]
+    [InlineData("Asia/Saigon", "Asia/Ho_Chi_Minh")]
+    [InlineData("Atlantic/Faeroe", "Atlantic/Faroe")]
+    [InlineData("Europe/Kiev", "Europe/Kyiv")]
+    [InlineData("Europe/Uzhgorod", "Europe/Kyiv")]
+    [InlineData("Europe/Zaporozhye", "Europe/Kyiv")]
+    [InlineData("Pacific/Enderbury", "Pacific/Kanton")]
+    [InlineData("Pacific/Ponape", "Pacific/Pohnpei")]
+    [InlineData("Pacific/Truk", "Pacific/Chuuk")]
+    public void Older_names_that_browsers_offer_keep_working(string older, string current)
+    {
+        var found = TimeZones.Find(older);
+
+        found.Should().NotBeNull();
+        // Winter and summer, in case the zone changes its clocks.
+        foreach (var month in new[] { 1, 7 })
+        {
+            var instant = new DateTimeOffset(2026, month, 15, 12, 0, 0, TimeSpan.Zero);
+            found!.GetUtcOffset(instant).Should().Be(TimeZones.Find(current)!.GetUtcOffset(instant));
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
