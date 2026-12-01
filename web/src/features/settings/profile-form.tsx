@@ -59,7 +59,7 @@ export function ProfileForm({ account }: { account: Account }) {
       </CardHeader>
       <CardContent>
         <form
-          className="grid max-w-xl gap-4"
+          className="grid gap-4"
           noValidate
           onSubmit={form.handleSubmit((values) => save.mutate(values))}
         >

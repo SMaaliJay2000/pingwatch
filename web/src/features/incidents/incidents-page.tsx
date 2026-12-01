@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CircleCheckIcon, CircleXIcon } from "lucide-react";
+import { CircleCheckIcon, CircleXIcon, ShieldCheckIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { Pill } from "@/components/pill";
 import { ProblemAlert } from "@/components/problem-alert";
-import { Badge } from "@/components/ui/badge";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -60,18 +60,20 @@ export function IncidentsPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">Incidents</h1>
-        <NativeSelect
-          aria-label="Filter incidents"
-          value={status}
-          onChange={(event) => show(event.target.value, 1)}
-        >
-          <NativeSelectOption value="">All</NativeSelectOption>
-          <NativeSelectOption value="open">Open</NativeSelectOption>
-          <NativeSelectOption value="resolved">Resolved</NativeSelectOption>
-        </NativeSelect>
-      </div>
+      <PageHeader
+        title="Incidents"
+        description="When something was down, for how long, and why."
+      />
+      <SegmentedControl
+        label="Filter incidents"
+        value={status}
+        onChange={(value) => show(value, 1)}
+        options={[
+          { value: "", label: "All" },
+          { value: "open", label: "Open" },
+          { value: "resolved", label: "Resolved" },
+        ]}
+      />
 
       <ProblemAlert
         error={incidents.error}
@@ -82,66 +84,69 @@ export function IncidentsPage() {
       )}
 
       {incidents.data?.items.length === 0 && (
-        <p className="text-muted-foreground">
-          {page > 1
-            ? "There are no more incidents."
-            : status === "open"
-              ? "Nothing is down right now."
-              : "No incidents yet."}
-        </p>
+        <EmptyState
+          icon={ShieldCheckIcon}
+          title={
+            page > 1
+              ? "There are no more incidents."
+              : status === "open"
+                ? "Nothing is down right now."
+                : "No incidents yet."
+          }
+        />
       )}
 
       {incidents.data && incidents.data.items.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>State</TableHead>
-              <TableHead>Monitor</TableHead>
-              <TableHead>Started</TableHead>
-              <TableHead className="text-right">Lasted</TableHead>
-              <TableHead>Cause</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {incidents.data.items.map((incident) => (
-              <TableRow key={incident.id}>
-                <TableCell>
-                  <Badge variant="outline">
-                    {incident.resolvedAt ? (
-                      <CircleCheckIcon className="text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <CircleXIcon className="text-destructive" />
-                    )}
-                    {incident.resolvedAt ? "Resolved" : "Open"}
-                  </Badge>
-                </TableCell>
-                <TableCell className="max-w-64">
-                  <Link
-                    className="block truncate font-medium hover:underline"
-                    to={`/app/monitors/${incident.monitorId}`}
-                  >
-                    {incident.monitorName}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  {formatDateTime(incident.startedAt, timeZone)}
-                </TableCell>
-                <TableCell className="text-right">
-                  {incident.durationSec === null
-                    ? "Ongoing"
-                    : formatDuration(incident.durationSec)}
-                </TableCell>
-                <TableCell className="max-w-80 whitespace-normal">
-                  {incident.cause}
-                </TableCell>
+        <Card className="py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>State</TableHead>
+                <TableHead>Monitor</TableHead>
+                <TableHead>Started</TableHead>
+                <TableHead className="text-right">Lasted</TableHead>
+                <TableHead>Cause</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {incidents.data.items.map((incident) => (
+                <TableRow key={incident.id}>
+                  <TableCell>
+                    <Pill
+                      tone={incident.resolvedAt ? "good" : "bad"}
+                      icon={incident.resolvedAt ? CircleCheckIcon : CircleXIcon}
+                    >
+                      {incident.resolvedAt ? "Resolved" : "Open"}
+                    </Pill>
+                  </TableCell>
+                  <TableCell className="max-w-64">
+                    <Link
+                      className="block truncate font-medium hover:underline"
+                      to={`/app/monitors/${incident.monitorId}`}
+                    >
+                      {incident.monitorName}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    {formatDateTime(incident.startedAt, timeZone)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {incident.durationSec === null
+                      ? "Ongoing"
+                      : formatDuration(incident.durationSec)}
+                  </TableCell>
+                  <TableCell className="max-w-80 whitespace-normal">
+                    {incident.cause}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
       {(page > 1 || incidents.data?.hasMore) && (
-        <nav aria-label="Pages" className="flex items-center gap-3">
+        <nav aria-label="Pages" className="flex items-center justify-end gap-3">
           <Button
             variant="outline"
             size="sm"

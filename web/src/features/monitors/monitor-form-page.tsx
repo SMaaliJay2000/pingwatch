@@ -1,4 +1,5 @@
 import { useParams } from "react-router";
+import { PageHeader } from "@/components/page-header";
 import { ProblemAlert, UpgradePrompt } from "@/components/problem-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MonitorForm } from "./monitor-form";
@@ -17,7 +18,7 @@ export function MonitorFormPage() {
     (!usage.data && usage.error);
   if (failed) return <ProblemAlert error={failed} />;
   if (!channels.data || !usage.data || (id && !monitor.data)) {
-    return <Skeleton className="h-96 w-full max-w-xl" aria-label="Loading" />;
+    return <Skeleton className="h-96 w-full" aria-label="Loading" />;
   }
 
   const { used, limit } = usage.data.monitors;
@@ -25,11 +26,12 @@ export function MonitorFormPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">
-        {id ? "Edit monitor" : "New monitor"}
-      </h1>
+      <PageHeader
+        back={{ to: "/app", label: "Monitors" }}
+        title={id ? "Edit monitor" : "New monitor"}
+      />
       {atLimit && (
-        <div className="max-w-xl">
+        <div>
           <UpgradePrompt
             message={`Your plan allows ${limit} monitors, and you have ${used}.`}
           />

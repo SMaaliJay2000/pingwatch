@@ -1,4 +1,5 @@
 import { useParams } from "react-router";
+import { PageHeader } from "@/components/page-header";
 import { ProblemAlert, UpgradePrompt } from "@/components/problem-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMonitors, useUsage } from "@/features/monitors/queries";
@@ -18,7 +19,7 @@ export function StatusPageFormPage() {
     (!usage.data && usage.error);
   if (failed) return <ProblemAlert error={failed} />;
   if (!monitors.data || !usage.data || (id && !page.data)) {
-    return <Skeleton className="h-96 w-full max-w-xl" aria-label="Loading" />;
+    return <Skeleton className="h-96 w-full" aria-label="Loading" />;
   }
 
   const { used, limit } = usage.data.statusPages;
@@ -26,11 +27,12 @@ export function StatusPageFormPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">
-        {id ? "Edit status page" : "New status page"}
-      </h1>
+      <PageHeader
+        back={{ to: "/app/status-pages", label: "Status pages" }}
+        title={id ? "Edit status page" : "New status page"}
+      />
       {atLimit && (
-        <div className="max-w-xl">
+        <div>
           <UpgradePrompt
             message={`Your plan allows ${limit} ${limit === 1 ? "status page" : "status pages"}, and you have ${used}.`}
           />

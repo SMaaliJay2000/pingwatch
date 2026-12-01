@@ -1,4 +1,20 @@
+import {
+  HashIcon,
+  MailIcon,
+  MessageCircleIcon,
+  UsersIcon,
+  WebhookIcon,
+  type LucideIcon,
+} from "lucide-react";
 import type { Channel, ChannelType, Usage } from "@/lib/types";
+
+export const typeIcons: Record<ChannelType, LucideIcon> = {
+  email: MailIcon,
+  webhook: WebhookIcon,
+  slack: HashIcon,
+  discord: MessageCircleIcon,
+  teams: UsersIcon,
+};
 
 export const typeNames: Record<ChannelType, string> = {
   email: "Email",

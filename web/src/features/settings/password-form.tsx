@@ -50,7 +50,7 @@ export function PasswordForm({ email }: { email: string }) {
       </CardHeader>
       <CardContent>
         <form
-          className="grid max-w-xl gap-4"
+          className="grid gap-4"
           noValidate
           onSubmit={form.handleSubmit((values) => change.mutate(values))}
         >

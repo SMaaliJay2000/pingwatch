@@ -107,7 +107,9 @@ export function MonitorOrder({ form, monitors }: Props) {
             )
           }
         >
-          <NativeSelectOption value="">Add a monitor…</NativeSelectOption>
+          <NativeSelectOption value="" hidden>
+            Add a monitor…
+          </NativeSelectOption>
           {others.map((monitor) => (
             <NativeSelectOption key={monitor.id} value={monitor.id}>
               {monitor.name}

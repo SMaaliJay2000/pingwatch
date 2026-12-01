@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLinkIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/page-header";
 import { ProblemAlert } from "@/components/problem-alert";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -159,7 +161,10 @@ export function BillingPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Billing</h1>
+      <PageHeader
+        title="Billing"
+        description="Your plan, what you use of it, and the other plans."
+      />
 
       {!account.enabled && (
         <Notice
@@ -237,19 +242,12 @@ export function BillingPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Plans</h2>
-        <div role="group" aria-label="Billing period" className="flex gap-1">
-          {intervals.map(({ value, label }) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={interval === value ? "secondary" : "ghost"}
-              aria-pressed={interval === value}
-              onClick={() => setChosenInterval(value)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Billing period"
+          options={intervals}
+          value={interval}
+          onChange={setChosenInterval}
+        />
       </div>
 
       <ProblemAlert error={subscribe.error} />

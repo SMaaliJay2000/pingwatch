@@ -62,7 +62,7 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
       </CardHeader>
       <CardContent>
         <form
-          className="grid max-w-xl gap-4"
+          className="grid gap-4"
           noValidate
           onSubmit={form.handleSubmit((values) => add.mutate(values))}
         >

@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import type { Channel, Usage } from "@/lib/types";
-import { problemWith, typeNames } from "./channel-info";
+import { problemWith, typeIcons, typeNames } from "./channel-info";
 
 type TestResult = { success: boolean; error: string | null };
 
@@ -49,12 +49,19 @@ export function ChannelCard({
   const unconfirmed = channel.type === "email" && !channel.isVerified;
   const problem = problemWith(channel, usage);
   const remindersId = `reminders-${channel.id}`;
+  const TypeIcon = typeIcons[channel.type];
 
   return (
     <Card size="sm">
       <CardContent className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/25 dark:text-indigo-200"
+          >
+            <TypeIcon className="size-4.5" />
+          </span>
+          <div className="min-w-0 flex-1 basis-52">
             <p className="flex flex-wrap items-center gap-2 font-medium">
               {typeNames[channel.type]}
               {unconfirmed && (
@@ -90,7 +97,7 @@ export function ChannelCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 border-t pt-3">
           <Checkbox
             id={remindersId}
             checked={channel.sendReminders}

@@ -1,5 +1,12 @@
-import { ActivityIcon, BellRingIcon, CheckIcon, GlobeIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  ArrowRightIcon,
+  BellRingIcon,
+  CheckIcon,
+  GlobeIcon,
+} from "lucide-react";
 import { Link, useLocation } from "react-router";
+import { Backdrop } from "@/components/backdrop";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { planFeatures, plans, planTiers } from "@/features/billing/plans";
+import { ExampleStatus } from "./example-status";
 import { MarketingLayout } from "./marketing-layout";
 
 // Only what is built.
@@ -43,40 +51,69 @@ export function LandingPage() {
         content="PingWatch checks your websites, APIs and ports, alerts you when they go down, and hosts public status pages."
       />
 
-      <div className="mx-auto grid max-w-6xl gap-16">
+      <Backdrop />
+      <div className="mx-auto grid max-w-6xl gap-20 sm:gap-28">
         {state?.accountDeleted && (
           <Alert role="status">
             <CheckIcon />
             <AlertTitle>Your account has been deleted.</AlertTitle>
           </Alert>
         )}
-        <section className="grid justify-items-center gap-5 text-center">
-          <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Know your site is down before your customers tell you
+        {/* Seen once per visit, so it may slide in. It doesn't fade, so it's never invisible. */}
+        <section className="grid justify-items-center gap-6 text-center motion-safe:animate-in motion-safe:duration-500 motion-safe:ease-out motion-safe:slide-in-from-bottom-3">
+          <p className="flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground shadow-xs">
+            <span
+              aria-hidden="true"
+              className="size-2 rounded-full bg-[#0ca30c]"
+            />
+            Uptime monitoring and status pages
+          </p>
+          <h1 className="max-w-5xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-[1.12] lg:text-6xl lg:leading-[1.1]">
+            Know your site is down{" "}
+            <span className="text-primary sm:block dark:text-indigo-300">
+              before your customers tell you
+            </span>
           </h1>
           <p className="max-w-2xl text-lg text-pretty text-muted-foreground">
             PingWatch checks your websites, APIs and ports around the clock,
             alerts you when something breaks, and keeps your users informed with
             a status page.
           </p>
-          <Button asChild size="lg">
-            <Link to="/signup">Start monitoring for free</Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button asChild size="lg">
+              <Link to="/signup">
+                Start monitoring for free
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <a href="#plans">See pricing</a>
+            </Button>
+          </div>
+          <ExampleStatus />
         </section>
 
-        <section aria-label="Features" className="grid gap-8 md:grid-cols-3">
+        <section aria-label="Features" className="grid gap-4 md:grid-cols-3">
           {features.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="grid content-start gap-2">
-              <Icon aria-hidden className="size-6" />
-              <h2 className="text-lg font-semibold">{title}</h2>
-              <p className="text-muted-foreground">{text}</p>
-            </div>
+            <Card key={title}>
+              <CardContent className="grid content-start gap-3">
+                <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/25 dark:text-indigo-200">
+                  <Icon aria-hidden="true" className="size-5" />
+                </span>
+                <h2 className="text-lg font-semibold">{title}</h2>
+                <p className="leading-relaxed text-muted-foreground">{text}</p>
+              </CardContent>
+            </Card>
           ))}
         </section>
 
-        <section aria-labelledby="pricing" className="grid gap-6">
-          <div className="grid gap-1 text-center">
-            <h2 id="pricing" className="text-2xl font-semibold">
+        <section
+          aria-labelledby="pricing"
+          id="plans"
+          className="grid scroll-mt-20 gap-8"
+        >
+          <div className="grid gap-2 text-center">
+            <h2 id="pricing" className="text-3xl font-semibold tracking-tight">
               Pricing
             </h2>
             <p className="text-muted-foreground">
@@ -90,13 +127,17 @@ export function LandingPage() {
 
               return (
                 <li key={tier} className="grid">
-                  <Card>
+                  <Card
+                    className={
+                      tier === "starter" ? "shadow-lg ring-2 ring-primary" : ""
+                    }
+                  >
                     <CardHeader>
                       <CardTitle>
                         <h3>{plan.name}</h3>
                       </CardTitle>
                       <p>
-                        <span className="text-3xl font-semibold">
+                        <span className="text-4xl font-semibold tracking-tight">
                           ${plan.price.monthly}
                         </span>
                         <span className="text-muted-foreground"> a month</span>
@@ -113,7 +154,7 @@ export function LandingPage() {
                           <li key={feature} className="flex gap-2">
                             <CheckIcon
                               aria-hidden
-                              className="mt-0.5 size-4 shrink-0"
+                              className="mt-0.5 size-4 shrink-0 text-primary dark:text-indigo-300"
                             />
                             {feature}
                           </li>
@@ -125,7 +166,7 @@ export function LandingPage() {
                       <Button
                         asChild
                         className="w-full"
-                        variant={tier === "free" ? "default" : "outline"}
+                        variant={tier === "starter" ? "default" : "outline"}
                       >
                         <Link
                           to="/signup"
@@ -142,6 +183,23 @@ export function LandingPage() {
               );
             })}
           </ul>
+        </section>
+
+        <section className="grid justify-items-center gap-4 rounded-2xl bg-primary px-6 py-12 text-center text-primary-foreground shadow-lg">
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Add your first monitor
+          </h2>
+          <p className="max-w-xl text-pretty">
+            Start on the Free plan with {plans.free.monitors} monitors. No card
+            needed.
+          </p>
+          <Button
+            asChild
+            size="lg"
+            className="bg-white text-indigo-700 hover:bg-white/90"
+          >
+            <Link to="/signup">Create your account</Link>
+          </Button>
         </section>
       </div>
     </MarketingLayout>

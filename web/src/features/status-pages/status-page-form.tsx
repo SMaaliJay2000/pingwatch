@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { FormField } from "@/components/form-field";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
@@ -57,93 +58,108 @@ export function StatusPageForm({ page, monitors, atLimit }: Props) {
 
   return (
     <form
-      className="grid max-w-xl gap-5"
+      className="grid gap-6 xl:grid-cols-2"
       noValidate
       onSubmit={form.handleSubmit((values) => save.mutate(values))}
     >
-      <FormField label="Title" error={errors.title?.message}>
-        {(control) => (
-          <Input {...control} placeholder="Acme" {...form.register("title")} />
-        )}
-      </FormField>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Page details</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid content-start gap-5">
+          <FormField label="Title" error={errors.title?.message}>
+            {(control) => (
+              <Input {...control} placeholder="Acme" {...form.register("title")} />
+            )}
+          </FormField>
 
-      <FormField
-        label="Address"
-        error={errors.slug?.message}
-        hint={
-          <>
-            <span className="break-all">
-              {window.location.origin}/s/
-              {normalizeSlug(slug) || "your-address"}
-            </span>
-            {page && " Changing it breaks links you have shared."}
-          </>
-        }
-      >
-        {(control) => (
-          <div className="flex">
-            {/* Hidden from screen readers: the hint below reads the whole link. */}
-            <span
-              aria-hidden="true"
-              className="flex items-center rounded-l-lg border border-r-0 border-input bg-muted px-2.5 text-sm text-muted-foreground"
-            >
-              /s/
-            </span>
-            <Input
-              {...control}
-              className="rounded-l-none"
-              placeholder="acme"
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              {...form.register("slug", {
-                // "/s/" is already there, so a typed or pasted one is removed.
-                onChange: (event) => {
-                  const typed = String(event.target.value);
-                  const rest = withoutPrefix(typed);
-                  if (rest === typed) return;
-                  // Changing the value here makes the form drop its own re-check,
-                  // so ask for one if an error is showing.
-                  form.setValue("slug", rest.replace(/\/+$/, ""), {
-                    shouldValidate: Boolean(errors.slug),
-                  });
-                },
-              })}
+          <FormField
+            label="Address"
+            error={errors.slug?.message}
+            hint={
+              <>
+                <span className="break-all">
+                  {window.location.origin}/s/
+                  {normalizeSlug(slug) || "your-address"}
+                </span>
+                {page && " Changing it breaks links you have shared."}
+              </>
+            }
+          >
+            {(control) => (
+              <div className="flex">
+                {/* Hidden from screen readers: the hint below reads the whole link. */}
+                <span
+                  aria-hidden="true"
+                  className="flex items-center rounded-l-lg border border-r-0 border-input bg-muted px-2.5 text-sm text-muted-foreground"
+                >
+                  /s/
+                </span>
+                <Input
+                  {...control}
+                  className="rounded-l-none"
+                  placeholder="acme"
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                  {...form.register("slug", {
+                    // "/s/" is already there, so a typed or pasted one is removed.
+                    onChange: (event) => {
+                      const typed = String(event.target.value);
+                      const rest = withoutPrefix(typed);
+                      if (rest === typed) return;
+                      // Changing the value here makes the form drop its own re-check,
+                      // so ask for one if an error is showing.
+                      form.setValue("slug", rest.replace(/\/+$/, ""), {
+                        shouldValidate: Boolean(errors.slug),
+                      });
+                    },
+                  })}
+                />
+              </div>
+            )}
+          </FormField>
+
+          <FormField
+            label="Logo URL (optional)"
+            error={errors.logoUrl?.message}
+            hint="A link to an image that starts with https."
+          >
+            {(control) => (
+              <Input {...control} type="url" {...form.register("logoUrl")} />
+            )}
+          </FormField>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              {...form.register("isPublic")}
             />
-          </div>
-        )}
-      </FormField>
+            Published: anyone with the address can see this page
+          </label>
+        </CardContent>
+      </Card>
 
-      <FormField
-        label="Logo URL (optional)"
-        error={errors.logoUrl?.message}
-        hint="A link to an image that starts with https."
-      >
-        {(control) => (
-          <Input {...control} type="url" {...form.register("logoUrl")} />
-        )}
-      </FormField>
+      <Card>
+        <CardContent>
+          <MonitorOrder form={form} monitors={monitors} />
+        </CardContent>
+      </Card>
 
-      <MonitorOrder form={form} monitors={monitors} />
+      <div className="grid gap-4 xl:col-span-2">
+        <ProblemAlert error={save.error} />
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
-          {...form.register("isPublic")}
-        />
-        Published: anyone with the address can see this page
-      </label>
-
-      <ProblemAlert error={save.error} />
-
-      <div className="flex gap-2">
-        <Button type="submit" disabled={save.isPending || atLimit}>
-          {save.isPending ? "Saving…" : page ? "Save changes" : "Create page"}
-        </Button>
-        <Button asChild variant="ghost">
-          <Link to="/app/status-pages">Cancel</Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={save.isPending || atLimit}>
+            {save.isPending ? "Saving…" : page ? "Save changes" : "Create page"}
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/app/status-pages">Cancel</Link>
+          </Button>
+        </div>
       </div>
     </form>
   );

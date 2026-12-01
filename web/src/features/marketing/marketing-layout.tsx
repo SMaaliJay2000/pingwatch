@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -13,9 +14,9 @@ const policies = [
 export function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-8">
-        <Link to="/" className="text-lg font-semibold">
-          PingWatch
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-background/85 px-4 py-3 backdrop-blur-sm sm:px-8">
+        <Link to="/" className="rounded-lg">
+          <Logo />
         </Link>
         <nav aria-label="Account" className="flex items-center gap-2">
           <ThemeToggle />
@@ -28,15 +29,18 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      <main className="flex-1 px-4 py-10 sm:px-8">{children}</main>
+      <main className="relative isolate flex-1 px-4 py-12 sm:px-8 sm:py-16">
+        {children}
+      </main>
 
-      <footer className="border-t px-4 py-4 text-sm text-muted-foreground sm:px-8">
-        <nav aria-label="Policies" className="flex flex-wrap gap-4">
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t px-4 py-6 text-sm text-muted-foreground sm:px-8">
+        <Logo className="text-foreground" />
+        <nav aria-label="Policies" className="flex flex-wrap gap-5">
           {policies.map((policy) => (
             <Link
               key={policy.to}
               to={policy.to}
-              className="hover:text-foreground hover:underline"
+              className="transition-colors hover:text-foreground"
             >
               {policy.label}
             </Link>

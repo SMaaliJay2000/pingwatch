@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheckIcon, CircleXIcon } from "lucide-react";
 import { ProblemAlert } from "@/components/problem-alert";
-import { Badge } from "@/components/ui/badge";
+import { Pill } from "@/components/pill";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -111,14 +111,12 @@ export function RecentChecks({ monitorId }: Props) {
                     {formatDateTime(check.checkedAt, timeZone)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">
-                      {check.isUp ? (
-                        <CircleCheckIcon className="text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <CircleXIcon className="text-destructive" />
-                      )}
+                    <Pill
+                      tone={check.isUp ? "good" : "bad"}
+                      icon={check.isUp ? CircleCheckIcon : CircleXIcon}
+                    >
                       {check.isUp ? "Passed" : "Failed"}
-                    </Badge>
+                    </Pill>
                   </TableCell>
                   <TableCell>{check.statusCode ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">

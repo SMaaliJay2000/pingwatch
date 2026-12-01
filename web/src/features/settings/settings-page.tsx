@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAccount } from "@/lib/account";
@@ -21,9 +22,14 @@ export function SettingsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <ProfileForm account={account.data} />
-      <PasswordForm email={account.data.email ?? ""} />
+      <PageHeader
+        title="Settings"
+        description="Your profile, password and account."
+      />
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <ProfileForm account={account.data} />
+        <PasswordForm email={account.data.email ?? ""} />
+      </div>
       <DeleteAccount />
     </>
   );

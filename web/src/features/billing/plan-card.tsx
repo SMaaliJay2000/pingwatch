@@ -23,7 +23,7 @@ export function PlanCard({ tier, interval, current, children }: Props) {
           {current && <Badge>Current plan</Badge>}
         </CardTitle>
         <p>
-          <span className="text-3xl font-semibold">
+          <span className="text-4xl font-semibold tracking-tight">
             ${plan.price[interval]}
           </span>
           {tier !== "free" && (
@@ -40,7 +40,7 @@ export function PlanCard({ tier, interval, current, children }: Props) {
             <li key={feature} className="flex gap-2">
               <CheckIcon
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-primary dark:text-indigo-300"
               />
               {feature}
             </li>
