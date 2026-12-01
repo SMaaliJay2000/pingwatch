@@ -40,7 +40,14 @@ export type Channel = {
   sendReminders: boolean;
 };
 
-export type Account = { id: string; name: string; plan: PlanTier };
+export type Account = {
+  id: string;
+  name: string;
+  plan: PlanTier;
+  /** An IANA id, or null until the user chooses one. */
+  timeZone: string | null;
+  email: string | null;
+};
 
 export type Usage = {
   plan: PlanTier;

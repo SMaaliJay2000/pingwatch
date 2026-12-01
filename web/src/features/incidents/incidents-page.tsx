@@ -21,12 +21,14 @@ import { POLL_MS } from "@/features/monitors/queries";
 import { api } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import type { Incident, Paged } from "@/lib/types";
+import { useTimeZone } from "@/lib/account";
 
 const PAGE_SIZE = 25;
 
 export function IncidentsPage() {
   // In the address bar, so going back from a monitor keeps the filter and page.
   const [params, setParams] = useSearchParams();
+  const timeZone = useTimeZone();
   const requested = params.get("status");
   const status =
     requested === "open" || requested === "resolved" ? requested : "";
@@ -121,7 +123,9 @@ export function IncidentsPage() {
                     {incident.monitorName}
                   </Link>
                 </TableCell>
-                <TableCell>{formatDateTime(incident.startedAt)}</TableCell>
+                <TableCell>
+                  {formatDateTime(incident.startedAt, timeZone)}
+                </TableCell>
                 <TableCell className="text-right">
                   {incident.durationSec === null
                     ? "Ongoing"

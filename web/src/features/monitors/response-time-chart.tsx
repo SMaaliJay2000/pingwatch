@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/chart";
 import { formatDateTime, formatMs } from "@/lib/format";
 import type { Stats } from "@/lib/types";
+import { useTimeZone } from "@/lib/account";
 
 const config = {
   avgMs: {
@@ -24,17 +25,18 @@ const config = {
 type Point = Stats["series"][number] & { time: number };
 
 // The 30 and 90 day points are whole UTC days, so their dates are read in UTC.
-function label(time: number, range: Stats["range"]) {
+function label(time: number, range: Stats["range"], timeZone?: string) {
   const date = new Date(time);
   if (range === "24h")
     return date.toLocaleTimeString(undefined, {
       hour: "2-digit",
       minute: "2-digit",
+      timeZone,
     });
   return date.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
-    timeZone: range === "7d" ? undefined : "UTC",
+    timeZone: range === "7d" ? timeZone : "UTC",
   });
 }
 
@@ -42,7 +44,11 @@ function PointDetails({
   active,
   payload,
   range,
-}: Partial<TooltipContentProps> & { range: Stats["range"] }) {
+  timeZone,
+}: Partial<TooltipContentProps> & {
+  range: Stats["range"];
+  timeZone: string | undefined;
+}) {
   const point = active
     ? (payload?.[0]?.payload as Point | undefined)
     : undefined;
@@ -52,7 +58,7 @@ function PointDetails({
     <div className="rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-md">
       <p className="font-medium">
         {range === "24h" || range === "7d"
-          ? formatDateTime(point.at)
+          ? formatDateTime(point.at, timeZone)
           : label(point.time, range)}
       </p>
       <p>{formatMs(point.avgMs)} average</p>
@@ -64,6 +70,7 @@ function PointDetails({
 }
 
 export function ResponseTimeChart({ stats }: { stats: Stats }) {
+  const timeZone = useTimeZone();
   const points: Point[] = stats.series.map((p) => ({
     ...p,
     time: Date.parse(p.at),
@@ -99,10 +106,12 @@ export function ResponseTimeChart({ stats }: { stats: Stats }) {
           width={64}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(ms: number) => `${ms} ms`}
+          tickFormatter={(time: number) => label(time, stats.range, timeZone)}
         />
         <ChartTooltip
-          content={(props) => <PointDetails {...props} range={stats.range} />}
+          content={(props) => (
+            <PointDetails {...props} range={stats.range} timeZone={timeZone} />
+          )}
         />
         <Line
           dataKey="avgMs"

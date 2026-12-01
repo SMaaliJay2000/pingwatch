@@ -150,14 +150,14 @@ internal sealed class AlertStore(PingWatchDbContext db) : IAlertStore
             ? null
             : await db.Incidents.IgnoreQueryFilters().AsNoTracking()
                 .SingleOrDefaultAsync(i => i.Id == delivery.IncidentId, cancellationToken);
-        var plan = await db.Accounts.IgnoreQueryFilters()
+        var account = await db.Accounts.IgnoreQueryFilters()
             .Where(a => a.Id == delivery.AccountId)
-            .Select(a => a.Plan)
+            .Select(a => new { a.Plan, a.TimeZone })
             .SingleAsync(cancellationToken);
         var isLinked = await db.MonitorChannels.IgnoreQueryFilters()
             .AnyAsync(l => l.MonitorId == monitor.Id && l.ChannelId == channel.Id, cancellationToken);
 
-        return new DeliveryContext(channel, monitor, incident, plan, isLinked);
+        return new DeliveryContext(channel, monitor, incident, account.Plan, isLinked, account.TimeZone);
     }
 
     public Task CancelAsync(Guid deliveryId, CancellationToken cancellationToken) =>

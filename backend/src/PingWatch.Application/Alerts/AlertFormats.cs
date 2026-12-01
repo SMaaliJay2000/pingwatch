@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PingWatch.Domain;
 
 namespace PingWatch.Application.Alerts;
 
@@ -30,10 +31,12 @@ public static class AlertText
     {
         var lines = new List<string> { $"Target: {OneLine(message.Monitor.Target)}" };
 
+        var zone = TimeZones.Find(message.TimeZone);
+
         if (message.Incident is { } incident)
         {
             lines.Add($"Cause: {OneLine(incident.Cause)}");
-            lines.Add($"Started: {Utc(incident.StartedAt)}");
+            lines.Add($"Started: {When(incident.StartedAt, zone)}");
 
             if (message.Event == AlertEvent.StillDown)
             {
@@ -47,7 +50,7 @@ public static class AlertText
 
         if (message.Certificate is { } certificate)
         {
-            lines.Add($"Expires: {Utc(certificate.ExpiresAt)}");
+            lines.Add($"Expires: {When(certificate.ExpiresAt, zone)}");
         }
 
         lines.Add(message.Link);
@@ -73,8 +76,18 @@ public static class AlertText
 
     private static string Count(int number, string unit) => number == 1 ? $"1 {unit}" : $"{number} {unit}s";
 
-    private static string Utc(DateTimeOffset at) =>
-        at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+    // With no zone, or one this system no longer knows, the time is in UTC: an alert must
+    // go out either way. The offset is written out, so the time can't be misread.
+    private static string When(DateTimeOffset at, TimeZoneInfo? zone)
+    {
+        var local = zone is null ? at.ToUniversalTime() : TimeZoneInfo.ConvertTime(at, zone);
+        var offset = local.Offset == TimeSpan.Zero
+            ? "UTC"
+            : (local.Offset < TimeSpan.Zero ? "UTC-" : "UTC+")
+                + local.Offset.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+
+        return $"{local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} {offset}";
+    }
 }
 
 /// <summary>The JSON sent to webhook channels, in the shape SPEC section 7 shows.</summary>

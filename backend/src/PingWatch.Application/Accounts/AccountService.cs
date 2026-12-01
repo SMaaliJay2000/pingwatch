@@ -2,8 +2,10 @@ using PingWatch.Domain;
 
 namespace PingWatch.Application.Accounts;
 
+/// <param name="Email">The signed-in user's address.</param>
 public sealed record AccountResponse(
-    Guid Id, string Name, PlanTier Plan, SubscriptionStatus SubscriptionStatus, DateTimeOffset CreatedAt);
+    Guid Id, string Name, PlanTier Plan, SubscriptionStatus SubscriptionStatus, DateTimeOffset CreatedAt,
+    string? TimeZone = null, string? Email = null);
 
 public sealed record QuotaUsage(int Used, int Limit);
 
@@ -35,7 +37,8 @@ public sealed class AccountService(IAccountReader reader)
         return account is null
             ? null
             : new AccountResponse(
-                account.Id, account.Name, account.Plan, account.SubscriptionStatus, account.CreatedAt);
+                account.Id, account.Name, account.Plan, account.SubscriptionStatus, account.CreatedAt,
+                account.TimeZone);
     }
 
     public async Task<UsageResponse?> GetUsageAsync(CancellationToken cancellationToken)

@@ -159,7 +159,7 @@ public sealed class ChannelService(
             return null;
         }
 
-        await RequirePlanAllowsAsync(channel.Type, cancellationToken);
+        var account = await RequirePlanAllowsAsync(channel.Type, cancellationToken);
         var config = protector.Unprotect(channel.ConfigJson);
 
         // An address that hasn't agreed gets nothing but the request to agree.
@@ -177,7 +177,7 @@ public sealed class ChannelService(
         try
         {
             await senders.Single(s => s.Type == channel.Type)
-                .SendAsync(config, SampleMessage(), cancellationToken);
+                .SendAsync(config, SampleMessage(account.TimeZone), cancellationToken);
         }
         catch (AlertSendException exception)
         {
@@ -260,7 +260,7 @@ public sealed class ChannelService(
     private Guid AccountId =>
         tenant.AccountId ?? throw new InvalidOperationException("There is no current account.");
 
-    private async Task RequirePlanAllowsAsync(AlertChannelType type, CancellationToken cancellationToken)
+    private async Task<Account> RequirePlanAllowsAsync(AlertChannelType type, CancellationToken cancellationToken)
     {
         var account = await accounts.GetCurrentAsync(cancellationToken)
             ?? throw new InvalidOperationException("There is no current account.");
@@ -269,6 +269,8 @@ public sealed class ChannelService(
         {
             throw new PlanLimitException($"Your plan doesn't include {type} alerts.");
         }
+
+        return account;
     }
 
     // The email holds no text typed by the sender, so it can't be used to deliver a message.
@@ -305,7 +307,7 @@ public sealed class ChannelService(
         }
     }
 
-    private AlertMessage SampleMessage()
+    private AlertMessage SampleMessage(string? timeZone)
     {
         var now = time.GetUtcNow();
 
@@ -314,7 +316,7 @@ public sealed class ChannelService(
             new AlertMonitor(Guid.Empty, "Sample monitor", "https://example.com"),
             now,
             $"{links.AppBaseUrl.TrimEnd('/')}/app/channels",
-            new AlertIncident(Guid.Empty, now, "This is a test. Nothing is down."));
+            new AlertIncident(Guid.Empty, now, "This is a test. Nothing is down."), TimeZone: timeZone);
     }
 
     private ChannelResponse ToResponse(AlertChannel channel)

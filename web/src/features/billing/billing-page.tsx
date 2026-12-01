@@ -21,6 +21,7 @@ import { paddleToken, preparePaddle } from "./paddle";
 import { PlanCard } from "./plan-card";
 import { historyLength, plans, planTiers } from "./plans";
 import { UsageSummary } from "./usage-summary";
+import { useTimeZone } from "@/lib/account";
 
 const intervals: { value: BillingInterval; label: string }[] = [
   { value: "monthly", label: "Monthly" },
@@ -45,6 +46,7 @@ function Notice({ title, text }: { title: string; text: string }) {
 
 export function BillingPage() {
   const queryClient = useQueryClient();
+  const timeZone = useTimeZone();
   // The plan someone has just paid for, which Paddle hasn't told the API about yet.
   const [awaiting, setAwaiting] = useState<
     (PlanChoice & { since: number }) | null
@@ -185,7 +187,7 @@ export function BillingPage() {
       )}
       {account.endsAt && (
         <Notice
-          title={`Your subscription ends on ${formatDateTime(account.endsAt)}`}
+          title={`Your subscription ends on ${formatDateTime(account.endsAt, timeZone)}`}
           text="After that the Free limits apply. To stay, keep the subscription in Manage subscription."
         />
       )}

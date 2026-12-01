@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   ActivityIcon,
   BellIcon,
@@ -36,9 +36,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { api } from "@/lib/api";
 import { signOut } from "@/lib/auth";
-import type { Account } from "@/lib/types";
+import { useAccount } from "@/lib/account";
 
 const pages = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboardIcon },
@@ -79,10 +78,7 @@ function Navigation() {
 }
 
 export function AppLayout() {
-  const account = useQuery({
-    queryKey: ["account"],
-    queryFn: () => api<Account>("/account"),
-  });
+  const account = useAccount();
   const logOut = useMutation({ mutationFn: signOut });
 
   return (

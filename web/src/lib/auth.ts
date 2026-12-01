@@ -82,6 +82,42 @@ export function signIn(email: string, password: string) {
   });
 }
 
+// These two use the refresh cookie as well as the access token, so they run under the
+// cookie lock. The token is renewed first: renewing takes the same lock.
+async function accountPost<T>(
+  path: string,
+  body: unknown,
+  then?: (data: T) => void,
+) {
+  if (!currentAccessToken() && !(await refreshSession())) {
+    throw new ApiError(401, "Your session has ended. Log in again.");
+  }
+
+  await withCookieLock(async () => {
+    const response = await http.post<T>(`/account/${path}`, body, {
+      withCredentials: true,
+      headers: { Authorization: `Bearer ${token?.accessToken}` },
+    });
+    then?.(response.data);
+  });
+}
+
+/** The server ends every session, and answers with a new one for this browser. */
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  accountPost<Token>("password", { currentPassword, newPassword }, (next) => {
+    setSession(next);
+    otherTabs.postMessage("changed");
+  });
+
+/** Call endSession once the app has left the signed-in pages. */
+export const deleteAccount = (password: string) =>
+  accountPost("delete", { password });
+
+export function endSession() {
+  setSession(null);
+  otherTabs.postMessage("changed");
+}
+
 export function signOut() {
   return withCookieLock(async () => {
     await authPost("logout");

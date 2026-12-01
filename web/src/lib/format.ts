@@ -15,10 +15,23 @@ export function formatDuration(seconds: number) {
   return `${seconds} s`;
 }
 
-export function formatDateTime(iso: string) {
+/** The zone if this browser knows it. Otherwise undefined, which means this device's. */
+export function knownTimeZone(timeZone: string | null | undefined) {
+  if (!timeZone) return undefined;
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone });
+    return timeZone;
+  } catch {
+    // The server may know a newer zone. Showing local time beats an error page.
+    return undefined;
+  }
+}
+
+export function formatDateTime(iso: string, timeZone?: string) {
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone,
   });
 }
 

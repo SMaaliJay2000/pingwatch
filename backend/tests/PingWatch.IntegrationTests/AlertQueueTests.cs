@@ -52,6 +52,22 @@ public class AlertQueueTests(EngineFixture engine) : IAsyncLifetime
             l.Success && l.Error == null && l.AccountId == monitor.AccountId && l.IncidentId != null);
     }
 
+    [Theory]
+    [InlineData("Asia/Colombo")]
+    [InlineData(null)]
+    public async Task A_queued_alert_carries_the_accounts_time_zone(string? timeZone)
+    {
+        var (monitor, _) = await MonitorWithChannelAsync();
+        await engine.WithDbAsync(db => db.Accounts.IgnoreQueryFilters()
+            .Where(a => a.Id == monitor.AccountId)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.TimeZone, timeZone)));
+        await GoDownAsync(monitor);
+
+        await DispatchAsync();
+
+        engine.Sender.Sent.Single().Message.TimeZone.Should().Be(timeZone);
+    }
+
     [Fact]
     public async Task A_failing_channel_is_tried_four_times_and_every_attempt_is_logged()
     {

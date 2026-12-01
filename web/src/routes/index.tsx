@@ -24,7 +24,8 @@ import { PublicStatusPage } from "@/features/status-pages/public-status-page";
 import { StatusPageFormPage } from "@/features/status-pages/status-page-form-page";
 import { StatusPagesPage } from "@/features/status-pages/status-pages-page";
 import { RequireAuth } from "./require-auth";
-import { ComingSoonPage, NotFoundPage } from "./simple-pages";
+import { NotFoundPage } from "./simple-pages";
+import { SettingsPage } from "@/features/settings/settings-page";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
@@ -72,7 +73,7 @@ export const router = createBrowserRouter([
           { path: "status-pages/new", element: <StatusPageFormPage /> },
           { path: "status-pages/:id/edit", element: <StatusPageFormPage /> },
           { path: "billing", element: <BillingPage /> },
-          { path: "settings", element: <ComingSoonPage title="Settings" /> },
+          { path: "settings", element: <SettingsPage /> },
         ],
       },
     ],

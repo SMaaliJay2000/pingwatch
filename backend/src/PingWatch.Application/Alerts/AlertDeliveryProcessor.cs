@@ -104,6 +104,7 @@ public sealed class AlertDeliveryProcessor(
                 : null,
             delivery.SslExpiresAt is { } expiresAt
                 ? new AlertCertificate(expiresAt, delivery.SslDaysLeft!.Value)
-                : null);
+                : null,
+            context.TimeZone);
     }
 }

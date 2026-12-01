@@ -20,6 +20,9 @@ public static class RateLimitPolicies
     /// <summary>Per account: for requests that can send a message to an address the user typed.</summary>
     public const string ChannelSend = "channel-send";
     
+    /// <summary>Per account: for requests that check the password of someone signed in.</summary>
+    public const string Password = "password";
+
     /// <summary>Per account: for requests that call the billing provider.</summary>
     public const string Billing = "billing";
 }
@@ -87,6 +90,8 @@ public static class AuthSetup
             options.AddPolicy(RateLimitPolicies.AuthEmail, context => PerIpPerMinute(context, 5));
             options.AddPolicy(RateLimitPolicies.ChannelSend, context => PerMinute(
                 context.User.FindFirst(PingWatchClaims.AccountId)?.Value ?? "anonymous", 10));
+            options.AddPolicy(RateLimitPolicies.Password, context => PerMinute(
+                "password:" + (context.User.FindFirst(PingWatchClaims.AccountId)?.Value ?? "anonymous"), 5));
             options.AddPolicy(RateLimitPolicies.Billing, context => PerMinute(
                 "billing:" + (context.User.FindFirst(PingWatchClaims.AccountId)?.Value ?? "anonymous"), 20));
         });

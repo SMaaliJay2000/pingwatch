@@ -21,7 +21,9 @@ public sealed record AlertMessage(
     DateTimeOffset SentAt,
     string Link,
     AlertIncident? Incident = null,
-    AlertCertificate? Certificate = null);
+    AlertCertificate? Certificate = null,
+    // The account's choice for times written in words. Webhook payloads stay in UTC.
+    string? TimeZone = null);
 
 public interface IAlertSender
 {

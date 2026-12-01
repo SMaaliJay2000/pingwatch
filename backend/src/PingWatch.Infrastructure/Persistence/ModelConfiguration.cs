@@ -28,6 +28,7 @@ internal static class ModelConfiguration
             e.Property(x => x.BillingSubscriptionId).HasMaxLength(100);
             e.HasIndex(x => x.BillingSubscriptionId).IsUnique();
             e.Property(x => x.BillingPriceId).HasMaxLength(100);
+            e.Property(x => x.TimeZone).HasMaxLength(TimeZones.MaxLength);
         });
 
         builder.Entity<BillingEvent>(e =>

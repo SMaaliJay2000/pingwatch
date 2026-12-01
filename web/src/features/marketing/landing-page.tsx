@@ -1,5 +1,6 @@
 import { ActivityIcon, BellRingIcon, CheckIcon, GlobeIcon } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -32,6 +33,9 @@ const features = [
 ];
 
 export function LandingPage() {
+  // Set by the Settings page, which sends people here after deleting their account.
+  const state = useLocation().state as { accountDeleted?: boolean } | null;
+
   return (
     <MarketingLayout>
       <meta
@@ -40,6 +44,12 @@ export function LandingPage() {
       />
 
       <div className="mx-auto grid max-w-6xl gap-16">
+        {state?.accountDeleted && (
+          <Alert role="status">
+            <CheckIcon />
+            <AlertTitle>Your account has been deleted.</AlertTitle>
+          </Alert>
+        )}
         <section className="grid justify-items-center gap-5 text-center">
           <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
             Know your site is down before your customers tell you

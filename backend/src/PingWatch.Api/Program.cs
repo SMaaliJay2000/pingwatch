@@ -40,6 +40,7 @@ builder.Services.AddInfrastructure(connectionString)
 builder.Services.AddSingleton(new AuthLinkOptions(appBaseUrl));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<AccountSettingsService>();
 builder.Services.AddScoped<MonitorService>();
 builder.Services.AddScoped<MonitorReportService>();
 builder.Services.AddScoped<ChannelService>();
