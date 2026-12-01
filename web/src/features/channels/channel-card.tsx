@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleCheckIcon, CircleXIcon, SendIcon } from "lucide-react";
+import { SendIcon } from "lucide-react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +10,7 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import type { Channel, Usage } from "@/lib/types";
 import { problemWith, typeIcons, typeNames } from "./channel-info";
-
-type TestResult = { success: boolean; error: string | null };
+import { TestOutcome, type TestResult } from "./test-outcome";
 
 export function ChannelCard({
   channel,
@@ -109,24 +108,8 @@ export function ChannelCard({
           </Label>
         </div>
 
-        {/* Kept on screen so that screen readers hear the result arrive. */}
-        <div role="status" className="text-sm empty:hidden">
-          {test.data && (
-            <p className="flex items-start gap-2">
-              {test.data.success ? (
-                <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <CircleXIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-              )}
-              {!test.data.success
-                ? test.data.error
-                : channel.type === "teams"
-                  ? // Teams answers before the workflow has run, so it can still fail.
-                    "Test alert accepted. Check that it appears in Teams."
-                  : "Test alert sent."}
-            </p>
-          )}
-        </div>
+        <TestOutcome result={test.data} type={channel.type} />
+
         <ProblemAlert error={test.error ?? reminders.error ?? remove.error} />
       </CardContent>
     </Card>

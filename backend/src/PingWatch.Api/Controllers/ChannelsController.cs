@@ -40,6 +40,12 @@ public sealed class ChannelsController(ChannelService channels) : ControllerBase
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
         await channels.DeleteAsync(id, cancellationToken) ? NoContent() : NotFound();
 
+    /// <summary>Tries a channel as typed, without saving it. It answers as a saved channel's test does.</summary>
+    [HttpPost("test")]
+    [EnableRateLimiting(RateLimitPolicies.ChannelSend)]
+    public Task<ChannelTestResponse> TestUnsaved(ChannelRequest request, CancellationToken cancellationToken) =>
+        channels.TestUnsavedAsync(request, cancellationToken);
+
     /// <summary>200 either way: the body says whether the sample alert got through, and why not.</summary>
     [HttpPost("{id:guid}/test")]
     [EnableRateLimiting(RateLimitPolicies.ChannelSend)]

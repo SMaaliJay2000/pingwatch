@@ -53,6 +53,10 @@ public sealed class ChannelService(
 {
     /// <summary>Not a plan limit. It stops one account being used to send mail to many strangers.</summary>
     public const int MaxChannels = 20;
+    
+    public const string UnprovenAddressMessage =
+        "Before it's added, only your own address can be tested. Add the channel, "
+        + "and we'll email this address to ask it to agree.";
 
     public async Task<IReadOnlyList<ChannelResponse>> ListAsync(CancellationToken cancellationToken) =>
         [.. (await channels.ListAsync(cancellationToken)).Select(ToResponse)];
@@ -174,23 +178,39 @@ public sealed class ChannelService(
                     + "Try again in an hour.");
         }
 
-        try
-        {
-            await senders.Single(s => s.Type == channel.Type)
-                .SendAsync(config, SampleMessage(account.TimeZone), cancellationToken);
-        }
-        catch (AlertSendException exception)
-        {
-            return new ChannelTestResponse(false, exception.Message);
-        }
+        var result = await SendSampleAsync(channel.Type, config, account.TimeZone, cancellationToken);
 
-        if (!channel.IsVerified)
+        if (result.Success && !channel.IsVerified)
         {
             channel.IsVerified = true;
             await channels.SaveAsync(cancellationToken);
         }
 
-        return new ChannelTestResponse(true, null);
+        return result;
+    }
+
+    /// <summary>
+    /// Sends a sample alert to a channel as typed, and saves nothing. An email address must be
+    /// one this account has proved it owns. Anyone else is asked first, which happens only
+    /// when the channel is added.
+    /// </summary>
+    public async Task<ChannelTestResponse> TestUnsavedAsync(
+        ChannelRequest request, CancellationToken cancellationToken)
+    {
+        request = Normalize(request);
+        await ChannelValidator.Instance.ValidateAndThrowAsync(request, cancellationToken);
+
+        var type = request.Type!.Value;
+        var account = await RequirePlanAllowsAsync(type, cancellationToken);
+        var config = ConfigFor(type, request);
+
+        if (type == AlertChannelType.Email
+            && !await channels.IsAccountEmailAsync(config.Email!, cancellationToken))
+        {
+            return new ChannelTestResponse(false, UnprovenAddressMessage);
+        }
+
+        return await SendSampleAsync(type, config, account.TimeZone, cancellationToken);
     }
 
     /// <summary>Anonymous: the signed token is the proof.</summary>
@@ -305,6 +325,22 @@ public sealed class ChannelService(
             logger.LogError(exception, "Could not send the confirmation for channel {ChannelId}", channel.Id);
             return false;
         }
+    }
+
+    private async Task<ChannelTestResponse> SendSampleAsync(
+        AlertChannelType type, ChannelConfig config, string? timeZone, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await senders.Single(s => s.Type == type)
+                .SendAsync(config, SampleMessage(timeZone), cancellationToken);
+        }
+        catch (AlertSendException exception)
+        {
+            return new ChannelTestResponse(false, exception.Message);
+        }
+
+        return new ChannelTestResponse(true, null);
     }
 
     private AlertMessage SampleMessage(string? timeZone)

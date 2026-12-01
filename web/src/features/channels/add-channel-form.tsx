@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { SendIcon } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { FormField } from "@/components/form-field";
 import { ProblemAlert, UpgradePrompt } from "@/components/problem-alert";
@@ -20,8 +21,16 @@ import {
   toChannelRequest,
   type ChannelFormValues,
 } from "./channel-schema";
+import { TestOutcome, type TestResult } from "./test-outcome";
 
 const types = Object.keys(typeNames) as ChannelType[];
+
+/** Whether two sets of values would send a test to the same place, in the same way. */
+const sameDestination = (a: ChannelFormValues, b: ChannelFormValues) =>
+  a.type === b.type &&
+  a.email.trim() === b.email.trim() &&
+  a.url.trim() === b.url.trim() &&
+  a.secret === b.secret;
 
 export function AddChannelForm({ usage }: { usage: Usage }) {
   const queryClient = useQueryClient();
@@ -29,8 +38,20 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
     resolver: zodResolver(channelSchema),
     defaultValues: emptyChannel,
   });
-  const type = useWatch({ control: form.control, name: "type" });
+  const [type, email, url, secret, sendReminders] = useWatch({
+    control: form.control,
+    name: ["type", "email", "url", "secret", "sendReminders"],
+  });
   const { errors } = form.formState;
+
+  // The API's complaints go under their fields.
+  const showFieldErrors = (error: unknown) => {
+    if (error instanceof ApiError) {
+      for (const [field, message] of Object.entries(error.fieldErrors)) {
+        form.setError(field as keyof ChannelFormValues, { message });
+      }
+    }
+  };
 
   const add = useMutation({
     mutationFn: (values: ChannelFormValues) =>
@@ -42,14 +63,28 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
       form.reset(emptyChannel);
       await queryClient.invalidateQueries({ queryKey: ["channels"] });
     },
-    onError: (error) => {
-      if (error instanceof ApiError) {
-        for (const [field, message] of Object.entries(error.fieldErrors)) {
-          form.setError(field as keyof ChannelFormValues, { message });
-        }
-      }
-    },
+    onError: showFieldErrors,
   });
+  const test = useMutation({
+    mutationFn: (values: ChannelFormValues) =>
+      api<TestResult>("/channels/test", {
+        method: "POST",
+        body: toChannelRequest(values),
+      }),
+    onError: showFieldErrors,
+    // The URL and secret aren't left in the mutation cache.
+    gcTime: 0,
+  });
+  // A result says nothing about values changed since, so it goes when they do.
+  const tested =
+    test.variables !== undefined &&
+    sameDestination(test.variables, {
+      type,
+      email,
+      url,
+      secret,
+      sendReminders,
+    });
 
   const inPlan = usage.alertChannels.includes(type);
 
@@ -64,7 +99,10 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
         <form
           className="grid gap-4"
           noValidate
-          onSubmit={form.handleSubmit((values) => add.mutate(values))}
+          onSubmit={form.handleSubmit((values) => {
+            test.reset();
+            add.mutate(values);
+          })}
         >
           <FormField label="Type" error={errors.type?.message}>
             {(control) => (
@@ -76,6 +114,7 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                   onChange: () => {
                     form.clearErrors();
                     add.reset();
+                    test.reset();
                   },
                 })}
               >
@@ -157,12 +196,29 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                 />
                 Remind me every hour while a monitor is down
               </label>
-              <ProblemAlert error={add.error} />
-              <div>
+              <ProblemAlert error={add.error ?? (tested ? test.error : null)} />
+              <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={add.isPending}>
                   {add.isPending ? "Adding…" : "Add channel"}
                 </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={test.isPending || add.isPending}
+                  onClick={form.handleSubmit((values) => {
+                    add.reset();
+                    test.mutate(values);
+                  })}
+                >
+                  <SendIcon />
+                  {test.isPending ? "Sending…" : "Send test"}
+                </Button>
               </div>
+              <TestOutcome
+                result={tested ? test.data : undefined}
+                type={type}
+                next="Nothing is saved until you add the channel."
+              />
               {add.isSuccess && (
                 <p role="status" className="text-sm text-muted-foreground">
                   Channel added. New monitors use it. To use it on a monitor you
