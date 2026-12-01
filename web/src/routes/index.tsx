@@ -13,11 +13,6 @@ import { ChannelsPage } from "@/features/channels/channels-page";
 import { VerifyChannelPage } from "@/features/channels/verify-channel-page";
 import { IncidentsPage } from "@/features/incidents/incidents-page";
 import { LandingPage } from "@/features/marketing/landing-page";
-import {
-  PrivacyPage,
-  RefundPage,
-  TermsPage,
-} from "@/features/marketing/policy-pages";
 import { DashboardPage } from "@/features/monitors/dashboard-page";
 import { MonitorFormPage } from "@/features/monitors/monitor-form-page";
 import { PublicStatusPage } from "@/features/status-pages/public-status-page";
@@ -27,11 +22,23 @@ import { RequireAuth } from "./require-auth";
 import { NotFoundPage } from "./simple-pages";
 import { SettingsPage } from "@/features/settings/settings-page";
 
+// Long text that few visitors open, so it's loaded on demand.
+const policy = (name: "PrivacyPage" | "TermsPage" | "RefundPage") => ({
+  lazy: async () => ({
+    Component: (await import("@/features/marketing/policy-pages"))[name],
+  }),
+  HydrateFallback: () => (
+    <p role="status" className="p-6 text-muted-foreground">
+      Loading…
+    </p>
+  ),
+});
+
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
-  { path: "/privacy", element: <PrivacyPage /> },
-  { path: "/terms", element: <TermsPage /> },
-  { path: "/refunds", element: <RefundPage /> },
+  { path: "/privacy", ...policy("PrivacyPage") },
+  { path: "/terms", ...policy("TermsPage") },
+  { path: "/refunds", ...policy("RefundPage") },
   { path: "/signup", element: <SignupPage /> },
   { path: "/login", element: <LoginPage /> },
   // Paddle's payment link. Public, because its emails send people here.
