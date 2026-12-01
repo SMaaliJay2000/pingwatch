@@ -97,7 +97,7 @@ export function ResponseTimeChart({ stats }: { stats: Stats }) {
           type="number"
           scale="time"
           domain={["dataMin", "dataMax"]}
-          tickFormatter={(time: number) => label(time, stats.range)}
+          tickFormatter={(time: number) => label(time, stats.range, timeZone)}
           tickLine={false}
           axisLine={false}
           minTickGap={40}
@@ -106,7 +106,7 @@ export function ResponseTimeChart({ stats }: { stats: Stats }) {
           width={64}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(time: number) => label(time, stats.range, timeZone)}
+          tickFormatter={(ms: number) => `${ms} ms`}
         />
         <ChartTooltip
           content={(props) => (
