@@ -17,12 +17,15 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { SegmentedControl } from "@/components/segmented-control";
 import { api } from "@/lib/api";
+import { useTimeZone } from "@/lib/account";
 import { ApiError } from "@/lib/api-error";
 import { formatInterval, formatSpan } from "@/lib/format";
 import type { Channel, Monitor, Usage } from "@/lib/types";
 import { zodResolver } from "@/lib/zod-resolver";
 import { ChannelPicker } from "./channel-picker";
+import { ScheduleFields } from "./schedule-fields";
 import {
   formField,
   monitorSchema,
@@ -68,6 +71,7 @@ type Props = {
 
 export function MonitorForm({ monitor, channels, usage, atLimit }: Props) {
   const navigate = useNavigate();
+  const accountZone = useTimeZone();
   const queryClient = useQueryClient();
   const form = useForm({
     resolver: zodResolver(monitorSchema),
@@ -75,11 +79,13 @@ export function MonitorForm({ monitor, channels, usage, atLimit }: Props) {
     defaultValues: toFormValues(
       monitor,
       channels.map((c) => c.id),
+      // For a job at set times: the account's zone, or else this device's.
+      accountZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     ),
   });
-  const [type, intervalSec] = useWatch({
+  const [type, intervalSec, schedule] = useWatch({
     control: form.control,
-    name: ["type", "intervalSec"],
+    name: ["type", "intervalSec", "schedule"],
   });
   const { field: channelField } = useController({
     control: form.control,
@@ -121,6 +127,33 @@ export function MonitorForm({ monitor, channels, usage, atLimit }: Props) {
     !refused &&
     intervalSec !== "" &&
     Number(intervalSec) < usage.minIntervalSec;
+
+  const graceField = (
+    <FormField
+      label="Grace time"
+      error={errors.graceSec?.message}
+      hint="How late a call may be before we alert you. Allow for the job's own run time."
+    >
+      {(control) => (
+        <NativeSelect
+          className="w-full"
+          {...control}
+          {...form.register("graceSec")}
+        >
+          {!monitor && (
+            <NativeSelectOption value="">
+              Default (5 minutes)
+            </NativeSelectOption>
+          )}
+          {withSaved(graces, monitor?.graceSec).map((seconds) => (
+            <NativeSelectOption key={seconds} value={String(seconds)}>
+              {formatSpan(seconds)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      )}
+    </FormField>
+  );
 
   return (
     <form
@@ -298,76 +331,78 @@ export function MonitorForm({ monitor, channels, usage, atLimit }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid content-start gap-5">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FormField
-              label={isHeartbeat ? "The job runs" : "Check how often"}
-              error={errors.intervalSec?.message}
+          {isHeartbeat && (
+            <SegmentedControl
+              label="When the job runs"
+              options={[
+                { value: "every", label: "Every so often" },
+                { value: "times", label: "At set times" },
+              ]}
+              value={schedule}
+              onChange={(value) => {
+                form.setValue("schedule", value);
+                // An interval means nothing for set times.
+                if (value === "times") form.setValue("intervalSec", "");
+              }}
+            />
+          )}
+
+          {isHeartbeat && schedule === "times" ? (
+            <ScheduleFields
+              form={form}
+              savedZone={monitor?.scheduleTimeZone ?? null}
             >
-              {(control) => (
-                <NativeSelect
-                  className="w-full"
-                  {...control}
-                  {...form.register("intervalSec")}
-                >
-                  {!monitor && (
-                    <NativeSelectOption value="">
-                      Default (
-                      {type === "ssl" || isHeartbeat
-                        ? "daily"
-                        : "every 5 minutes"}
-                      )
-                    </NativeSelectOption>
-                  )}
-                  {intervalOptions.map((seconds) => (
-                    <NativeSelectOption key={seconds} value={String(seconds)}>
-                      {formatInterval(seconds)}
-                      {seconds < usage.minIntervalSec ? " (paid plans)" : ""}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              )}
-            </FormField>
-            {isHeartbeat ? (
+              {graceField}
+            </ScheduleFields>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2">
               <FormField
-                label="Grace time"
-                error={errors.graceSec?.message}
-                hint="How late a call may be before we alert you. Allow for the job's own run time."
+                label={isHeartbeat ? "The job runs" : "Check how often"}
+                error={errors.intervalSec?.message}
               >
                 {(control) => (
                   <NativeSelect
                     className="w-full"
                     {...control}
-                    {...form.register("graceSec")}
+                    {...form.register("intervalSec")}
                   >
                     {!monitor && (
                       <NativeSelectOption value="">
-                        Default (5 minutes)
+                        Default (
+                        {type === "ssl" || isHeartbeat
+                          ? "daily"
+                          : "every 5 minutes"}
+                        )
                       </NativeSelectOption>
                     )}
-                    {withSaved(graces, monitor?.graceSec).map((seconds) => (
+                    {intervalOptions.map((seconds) => (
                       <NativeSelectOption key={seconds} value={String(seconds)}>
-                        {formatSpan(seconds)}
+                        {formatInterval(seconds)}
+                        {seconds < usage.minIntervalSec ? " (paid plans)" : ""}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
                 )}
               </FormField>
-            ) : (
-              <FormField
-                label="Timeout (seconds)"
-                error={errors.timeoutSec?.message}
-                hint={`1 to 30. ${type === "tcp" ? 5 : 10} if empty.`}
-              >
-                {(control) => (
-                  <Input
-                    {...control}
-                    inputMode="decimal"
-                    {...form.register("timeoutSec")}
-                  />
-                )}
-              </FormField>
-            )}
-          </div>
+              {isHeartbeat ? (
+                graceField
+              ) : (
+                <FormField
+                  label="Timeout (seconds)"
+                  error={errors.timeoutSec?.message}
+                  hint={`1 to 30. ${type === "tcp" ? 5 : 10} if empty.`}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      inputMode="decimal"
+                      {...form.register("timeoutSec")}
+                    />
+                  )}
+                </FormField>
+              )}
+            </div>
+          )}
 
           {tooFrequent && (
             <UpgradePrompt

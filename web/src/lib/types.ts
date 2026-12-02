@@ -32,6 +32,12 @@ export type Monitor = {
   graceSec: number | null;
   lastPingAt: string | null;
   heartbeatToken: string | null;
+  /** "HH:mm" for a job that runs at set times, with the days (0 is Sunday) and the zone. */
+  scheduleTimes: string[] | null;
+  scheduleDays: number[] | null;
+  scheduleTimeZone: string | null;
+  /** When the next call is late, once the job is being waited for. */
+  pingDueAt: string | null;
 };
 
 export type Channel = {

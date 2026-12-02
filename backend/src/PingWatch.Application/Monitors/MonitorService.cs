@@ -63,6 +63,12 @@ public sealed class MonitorService(
 
                 var monitor = new UptimeMonitor { AccountId = accountId, Name = "" };
                 Apply(monitor, request);
+                // A job that runs at set times is waited for from the first slot, with no ping yet.
+                if (monitor.RunsAtSetTimes)
+                {
+                    monitor.ExpectPingAfter(DateTimeOffset.UtcNow);
+                }
+
                 monitors.Add(monitor);
                 await monitors.SetChannelsAsync(monitor, channelIds, cancellationToken);
                 await monitors.SaveAsync(cancellationToken);
@@ -103,14 +109,14 @@ public sealed class MonitorService(
         }
 
         var oldTarget = (monitor.Type, monitor.Url, monitor.Host, monitor.Port);
-        var oldSchedule = (monitor.IntervalSec, monitor.GraceSec);
+        var oldSchedule = monitor.ScheduleKey();
         Apply(monitor, request);
 
         if (monitor.Type == MonitorType.Heartbeat)
         {
             // The deadline moves only with the schedule: a rename must not take time from the job,
             // or give it more.
-            if (monitor.Status != MonitorStatus.Paused && oldSchedule != (monitor.IntervalSec, monitor.GraceSec))
+            if (monitor.Status != MonitorStatus.Paused && oldSchedule != monitor.ScheduleKey())
             {
                 monitor.ExpectPingAfter(DateTimeOffset.UtcNow);
                 monitor.ConsecutiveFailures = 0;
@@ -247,7 +253,12 @@ public sealed class MonitorService(
         m.Id, m.Name, m.Type, m.Url, m.Host, m.Port, m.Method, m.ExpectedStatus, m.Keyword, m.KeywordMode,
         m.TimeoutMs, m.IntervalSec, m.Status, m.LastCheckedAt, m.CreatedAt,
         last24Hours is null ? null : Uptime.Percent(last24Hours.Checks, last24Hours.Failures),
-        channelIds, recentResponseMs, m.GraceSec, m.LastPingAt, m.HeartbeatToken);
+        channelIds, recentResponseMs, m.GraceSec, m.LastPingAt, m.HeartbeatToken,
+        m.ScheduleMinutes?.Select(HeartbeatSchedule.FormatTime).ToList(), m.ScheduleDays, m.ScheduleTimeZone,
+        m.Type == MonitorType.Heartbeat ? m.PingDeadline : null);
+
+    private static int ParseTime(string time) =>
+        HeartbeatSchedule.TryParseTime(time, out var minutes) ? minutes : throw new ArgumentException(time);
 
     // The request is already validated. Fields that don't belong to the type are cleared.
     private static void Apply(UptimeMonitor monitor, MonitorRequest request)
@@ -278,6 +289,16 @@ public sealed class MonitorService(
             MonitorType.Heartbeat => HeartbeatRules.DefaultPeriodSec,
             _ => 300,
         };
+
+        // At set times, the interval isn't used for timing: it only spaces the repeats while a job stays late.
+        var atSetTimes = isHeartbeat && request.ScheduleTimes is not null;
+        monitor.ScheduleTimeZone = atSetTimes ? request.ScheduleTimeZone : null;
+        monitor.ScheduleDays = atSetTimes ? [.. (request.ScheduleDays ?? HeartbeatSchedule.EveryDay).Order()] : null;
+        monitor.ScheduleMinutes = atSetTimes ? [.. request.ScheduleTimes!.Select(ParseTime).Order()] : null;
+        if (!atSetTimes)
+        {
+            monitor.ExpectingSince = null;
+        }
         monitor.GraceSec = isHeartbeat ? request.GraceSec ?? HeartbeatRules.DefaultGraceSec : null;
         // Kept through edits: the user's job already has it.
         monitor.HeartbeatToken = isHeartbeat ? monitor.HeartbeatToken ?? HeartbeatRules.NewToken() : null;

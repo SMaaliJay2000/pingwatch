@@ -225,6 +225,94 @@ public class HeartbeatEngineTests(EngineFixture engine) : IAsyncLifetime
         (await engine.ReloadAsync(site.Id)).NextCheckAt.Should().Be(site.NextCheckAt);
     }
 
+    [Fact]
+    public async Task A_job_at_set_times_is_late_when_its_first_slot_passes_with_no_ping()
+    {
+        var monitor = await AddAtSetTimesAsync();
+        await LinkAsync(monitor);
+        var deadline = monitor.NextCheckAt;
+        monitor.LastPingAt.Should().BeNull();
+        deadline.Should().BeAfter(engine.Time.Now);
+
+        engine.Time.Now = deadline.AddSeconds(-1);
+        (await ClaimAsync()).Should().BeEmpty("the slot and its grace have not passed");
+
+        engine.Time.Now = deadline;
+        await RunDueAsync();
+
+        (await engine.ReloadAsync(monitor.Id)).Status.Should().Be(MonitorStatus.Pending, "it is looked at once more");
+        (await IncidentsAsync()).Should().BeEmpty();
+
+        Advance(20);
+        await RunDueAsync();
+
+        (await engine.ReloadAsync(monitor.Id)).Status.Should().Be(MonitorStatus.Down);
+        (await IncidentsAsync()).Should().ContainSingle().Which.Cause.Should().Be("No ping arrived in time.");
+        (await QueueAsync()).Should().ContainSingle().Which.Kind.Should().Be(DeliveryKind.Down);
+    }
+
+    [Fact]
+    public async Task A_ping_after_a_missed_slot_recovers_it_and_waits_for_the_next_one()
+    {
+        var monitor = await AddAtSetTimesAsync();
+        await LinkAsync(monitor);
+        var firstDeadline = monitor.NextCheckAt;
+        engine.Time.Now = firstDeadline;
+        await RunDueAsync();
+        Advance(20);
+        await RunDueAsync();
+        Advance(120);
+
+        (await PingAsync(monitor)).Should().BeTrue();
+
+        var recovered = await engine.ReloadAsync(monitor.Id);
+        recovered.Status.Should().Be(MonitorStatus.Up);
+        recovered.LastPingAt.Should().Be(engine.Time.Now);
+        recovered.NextCheckAt.Should().Be(firstDeadline.AddDays(1), "the same time tomorrow, with the same grace");
+        (await IncidentsAsync()).Should().ContainSingle().Which.ResolvedAt.Should().NotBeNull();
+        (await QueueAsync()).Select(d => d.Kind).Should().BeEquivalentTo([DeliveryKind.Down, DeliveryKind.Up]);
+
+        engine.Time.Now = recovered.NextCheckAt.AddSeconds(-1);
+        (await ClaimAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_ping_a_little_late_but_inside_the_grace_means_no_outage()
+    {
+        var monitor = await AddAtSetTimesAsync();
+        var deadline = monitor.NextCheckAt;
+        engine.Time.Now = deadline.AddSeconds(-30);
+
+        (await PingAsync(monitor)).Should().BeTrue();
+
+        engine.Time.Now = deadline;
+        (await ClaimAsync()).Should().BeEmpty("the job called in time");
+        (await engine.ReloadAsync(monitor.Id)).Status.Should().Be(MonitorStatus.Up);
+        (await IncidentsAsync()).Should().BeEmpty();
+    }
+
+    // Runs in UTC, every day, two hours from now, with a ten minute grace.
+    private async Task<UptimeMonitor> AddAtSetTimesAsync()
+    {
+        var account = await engine.AddAccountAsync(PlanTier.Pro);
+        var now = engine.Time.Now;
+
+        return await engine.AddMonitorAsync(account, m =>
+        {
+            m.Type = MonitorType.Heartbeat;
+            m.Url = null;
+            m.Method = null;
+            m.IntervalSec = 86_400;
+            m.GraceSec = Grace;
+            m.HeartbeatToken = HeartbeatRules.NewToken();
+            m.ScheduleTimeZone = "UTC";
+            m.ScheduleDays = [.. HeartbeatSchedule.EveryDay];
+            m.ScheduleMinutes = [(now.UtcDateTime.Hour * 60 + now.UtcDateTime.Minute + 120) % 1_440];
+            m.CreatedAt = now;
+            m.ExpectPingAfter(now);
+        });
+    }
+
     private async Task<UptimeMonitor> AddHeartbeatAsync(Account? account = null) =>
         await engine.AddMonitorAsync(account ?? await engine.AddAccountAsync(PlanTier.Pro), m =>
         {

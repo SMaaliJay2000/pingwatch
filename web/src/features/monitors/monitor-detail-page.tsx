@@ -1,5 +1,6 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
+  CalendarClockIcon,
   ClockAlertIcon,
   ClockIcon,
   HourglassIcon,
@@ -17,9 +18,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { useTimeZone } from "@/lib/account";
 import { ApiError } from "@/lib/api-error";
 import {
+  formatDateTime,
   formatInterval,
+  formatSchedule,
   formatSpan,
   formatUptime,
   timeAgo,
@@ -122,8 +126,18 @@ function Detail({
     });
   }, [queryClient, monitor.id, monitor.status, monitor.lastCheckedAt]);
   const selected = stats[ranges.findIndex((r) => r.value === range)];
+  const timeZone = useTimeZone();
   const isHeartbeat = monitor.type === "heartbeat";
   const lastSeen = isHeartbeat ? monitor.lastPingAt : monitor.lastCheckedAt;
+  // While it is down, the deadline is long past, so it says nothing.
+  const dueAt =
+    isHeartbeat &&
+    monitor.pingDueAt &&
+    monitor.status !== "down" &&
+    monitor.status !== "paused" &&
+    Date.parse(monitor.pingDueAt) > asOf
+      ? monitor.pingDueAt
+      : null;
 
   return (
     <>
@@ -142,7 +156,9 @@ function Detail({
               <span className="flex items-center gap-1.5">
                 <RefreshCwIcon aria-hidden="true" className="size-3.5" />
                 {isHeartbeat
-                  ? `Expected ${formatInterval(monitor.intervalSec).toLowerCase()}`
+                  ? monitor.scheduleTimes && monitor.scheduleDays
+                    ? `Expected at ${formatSchedule(monitor.scheduleTimes, monitor.scheduleDays)} (${monitor.scheduleTimeZone?.replaceAll("_", " ")})`
+                    : `Expected ${formatInterval(monitor.intervalSec).toLowerCase()}`
                   : formatInterval(monitor.intervalSec)}
               </span>
               {monitor.graceSec !== null && (
@@ -159,6 +175,12 @@ function Detail({
                     ? "No call yet"
                     : "Not checked yet"}
               </span>
+              {dueAt && (
+                <span className="flex items-center gap-1.5">
+                  <CalendarClockIcon aria-hidden="true" className="size-3.5" />
+                  Next call due by {formatDateTime(dueAt, timeZone)}
+                </span>
+              )}
             </span>
           </>
         }

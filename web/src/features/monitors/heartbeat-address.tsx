@@ -17,6 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { useTimeZone } from "@/lib/account";
+import { formatDateTime } from "@/lib/format";
 import { API_URL } from "@/lib/http";
 import type { Monitor } from "@/lib/types";
 
@@ -24,11 +26,14 @@ import type { Monitor } from "@/lib/types";
 const pingAddress = (token: string) =>
   new URL(`/hb/${token}`, new URL(API_URL, window.location.origin)).href;
 
-function waiting(monitor: Monitor) {
+function waiting(monitor: Monitor, due: string | null) {
   if (monitor.status === "paused")
     return "This monitor is paused, so calls to this address are ignored.";
   if (!monitor.lastPingAt)
-    return "Waiting for the first call. Until it arrives, nothing counts as late and no alerts are sent.";
+    // A job at set times is waited for from its first time; any other from its first call.
+    return monitor.scheduleTimes
+      ? `Waiting for the first call.${due ? ` If none arrives by ${due}, we alert you.` : ""}`
+      : "Waiting for the first call. Until it arrives, nothing counts as late and no alerts are sent.";
   return null;
 }
 
@@ -67,6 +72,7 @@ function Copyable({ text, label }: { text: string; label: string }) {
 
 export function HeartbeatAddress({ monitor }: { monitor: Monitor }) {
   const queryClient = useQueryClient();
+  const timeZone = useTimeZone();
   const replace = useMutation({
     mutationFn: () =>
       api<Monitor>(`/monitors/${monitor.id}/heartbeat-token`, {
@@ -78,7 +84,10 @@ export function HeartbeatAddress({ monitor }: { monitor: Monitor }) {
   if (!monitor.heartbeatToken) return null;
 
   const address = pingAddress(monitor.heartbeatToken);
-  const note = waiting(monitor);
+  const note = waiting(
+    monitor,
+    monitor.pingDueAt ? formatDateTime(monitor.pingDueAt, timeZone) : null,
+  );
 
   return (
     <Card>

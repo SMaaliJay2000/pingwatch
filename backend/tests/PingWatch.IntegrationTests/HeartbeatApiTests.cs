@@ -289,6 +289,172 @@ public class HeartbeatApiTests(ApiFactory factory)
         }
     }
 
+    private static readonly string[] AllDays = ["0", "1", "2", "3", "4", "5", "6"];
+
+    private static string[] Strings(JsonElement monitor, string name) =>
+        [.. monitor.GetProperty(name).EnumerateArray().Select(item => item.GetString()!)];
+
+    [Fact]
+    public async Task A_job_at_set_times_is_saved_and_waited_for_from_the_first_slot()
+    {
+        var user = await factory.NewUserAsync();
+
+        var monitor = await GetAsync(user, await CreateAsync(user, new
+        {
+            name = "Backup", type = "heartbeat", graceSec = 900,
+            scheduleTimes = new[] { "23:30", "09:00" }, scheduleTimeZone = "Asia/Colombo",
+        }));
+
+        Strings(monitor, "scheduleTimes").Should().Equal("09:00", "23:30");
+        monitor.GetProperty("scheduleDays").EnumerateArray().Select(day => day.GetInt32().ToString())
+            .Should().Equal(AllDays);
+        monitor.String("scheduleTimeZone").Should().Be("Asia/Colombo");
+        monitor.String("status").Should().Be("pending");
+        monitor.IsNull("lastPingAt").Should().BeTrue();
+        // Never more than a day and the grace away, and later than now.
+        var due = DateTimeOffset.Parse(monitor.String("pingDueAt")!);
+        due.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(14));
+        due.Should().BeBefore(DateTimeOffset.UtcNow.AddDays(1).AddMinutes(16));
+    }
+
+    [Fact]
+    public async Task A_job_that_runs_every_so_often_has_no_set_times()
+    {
+        var user = await factory.NewUserAsync();
+
+        var monitor = await GetAsync(user, await CreateAsync(user));
+
+        foreach (var unused in new[] { "scheduleTimes", "scheduleDays", "scheduleTimeZone", "pingDueAt" })
+        {
+            monitor.IsNull(unused).Should().BeTrue("{0} is for set times, or for a job already pinged", unused);
+        }
+    }
+
+    [Fact]
+    public async Task Days_can_be_chosen_and_come_back_in_order()
+    {
+        var user = await factory.NewUserAsync();
+
+        var monitor = await GetAsync(user, await CreateAsync(user, new
+        {
+            name = "Backup", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC",
+            scheduleDays = new[] { 5, 1, 3 },
+        }));
+
+        monitor.GetProperty("scheduleDays").EnumerateArray().Select(day => day.GetInt32())
+            .Should().Equal(1, 3, 5);
+    }
+
+    public static TheoryData<object> RefusedSchedules() => new()
+    {
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC", intervalSec = 3_600 },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "25:00" }, scheduleTimeZone = "UTC" },
+        new { name = "B", type = "heartbeat", scheduleTimes = Array.Empty<string>(), scheduleTimeZone = "UTC" },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "01:00", "02:00", "03:00", "04:00", "05:00" }, scheduleTimeZone = "UTC" },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "Mars/Base" },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "23:30" } },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC", scheduleDays = Array.Empty<int>() },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC", scheduleDays = new[] { 7 } },
+        new { name = "B", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC", graceSec = 10 },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedSchedules))]
+    public async Task A_schedule_at_set_times_outside_the_rules_is_refused(object body)
+    {
+        var user = await factory.NewUserAsync();
+
+        var response = await user.Client.PostAsJsonAsync("/api/v1/monitors", body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Set_times_are_allowed_on_the_free_plan_whatever_the_minimum_interval()
+    {
+        var user = await factory.NewUserAsync(PlanTier.Free);
+
+        var response = await user.Client.PostAsJsonAsync("/api/v1/monitors", new
+        {
+            name = "Backup", type = "heartbeat", scheduleTimes = new[] { "01:00", "07:00", "13:00", "19:00" },
+            scheduleTimeZone = "UTC",
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task A_job_can_change_between_every_so_often_and_set_times_and_keeps_its_address()
+    {
+        var user = await factory.NewUserAsync();
+        var id = await CreateAsync(user);
+        var token = (await GetAsync(user, id)).String("heartbeatToken");
+        await factory.CreateApiClient().GetAsync($"/hb/{token}");
+
+        var toTimes = await user.Client.PutAsJsonAsync($"/api/v1/monitors/{id}", new
+        {
+            name = "Backup", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC",
+        });
+
+        toTimes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var timed = await GetAsync(user, id);
+        timed.String("heartbeatToken").Should().Be(token);
+        Strings(timed, "scheduleTimes").Should().Equal("23:30");
+        // Counted from the edit, not from the earlier ping.
+        DateTimeOffset.Parse(timed.String("pingDueAt")!).Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(4));
+
+        var toInterval = await user.Client.PutAsJsonAsync($"/api/v1/monitors/{id}", new
+        {
+            name = "Backup", type = "heartbeat", intervalSec = 3_600,
+        });
+
+        toInterval.StatusCode.Should().Be(HttpStatusCode.OK);
+        var plain = await GetAsync(user, id);
+        plain.IsNull("scheduleTimes").Should().BeTrue();
+        plain.IsNull("scheduleTimeZone").Should().BeTrue();
+        plain.Int("intervalSec").Should().Be(3_600);
+        (await DeadlineAsync(id)).Should()
+            .BeCloseTo(DateTimeOffset.UtcNow.AddSeconds(3_600 + 300), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task A_rename_keeps_the_deadline_of_a_job_at_set_times()
+    {
+        var user = await factory.NewUserAsync();
+        var schedule = new { scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "Asia/Colombo" };
+        var id = await CreateAsync(user, new
+        {
+            name = "Backup", type = "heartbeat", schedule.scheduleTimes, schedule.scheduleTimeZone,
+        });
+        var deadline = DateTimeOffset.UtcNow.AddHours(5);
+        await SetDeadlineAsync(id, deadline);
+
+        await user.Client.PutAsJsonAsync($"/api/v1/monitors/{id}", new
+        {
+            name = "Renamed", type = "heartbeat", schedule.scheduleTimes, schedule.scheduleTimeZone,
+        });
+
+        (await DeadlineAsync(id)).Should().BeCloseTo(deadline, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task A_ping_marks_a_job_at_set_times_up()
+    {
+        var user = await factory.NewUserAsync();
+        var id = await CreateAsync(user, new
+        {
+            name = "Backup", type = "heartbeat", scheduleTimes = new[] { "23:30" }, scheduleTimeZone = "UTC",
+        });
+        var token = (await GetAsync(user, id)).String("heartbeatToken");
+
+        (await factory.CreateApiClient().GetAsync($"/hb/{token}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var monitor = await GetAsync(user, id);
+        monitor.String("status").Should().Be("up");
+        monitor.String("lastPingAt").Should().NotBeNull();
+        DateTimeOffset.Parse(monitor.String("pingDueAt")!).Should().BeAfter(DateTimeOffset.UtcNow);
+    }
+
     private static Task<Guid> CreateAsync(TestUser user, object? body = null) =>
         user.CreateMonitorAsync(body ?? new { name = "Backup", type = "heartbeat" });
 

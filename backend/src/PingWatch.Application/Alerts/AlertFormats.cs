@@ -61,10 +61,14 @@ public static class AlertText
     }
 
     /// <summary>What a monitor watches, in a few words.</summary>
-    public static string Target(UptimeMonitor monitor) => monitor.Type == MonitorType.Heartbeat
+    public static string Target(UptimeMonitor monitor) => monitor switch
+    {
         // Never its address: anyone who can read the alert could then ping it.
-        ? $"Heartbeat, expected every {Period(monitor.IntervalSec)}"
-        : monitor.Url ?? $"{monitor.Host}:{monitor.Port}";
+        { Type: MonitorType.Heartbeat, RunsAtSetTimes: true } => "Heartbeat, expected " + HeartbeatSchedule.Describe(
+            monitor.ScheduleTimeZone!, monitor.ScheduleDays ?? HeartbeatSchedule.EveryDay, monitor.ScheduleMinutes!),
+        { Type: MonitorType.Heartbeat } => $"Heartbeat, expected every {Period(monitor.IntervalSec)}",
+        _ => monitor.Url ?? $"{monitor.Host}:{monitor.Port}",
+    };
 
     // The largest unit that divides it exactly.
     private static string Period(int seconds) => seconds switch

@@ -35,10 +35,29 @@ public sealed class MonitorValidator : AbstractValidator<MonitorRequest>
 
         When(x => x.Type is MonitorType.Heartbeat, () =>
         {
-            RuleFor(x => x.IntervalSec)
-                .InclusiveBetween(HeartbeatRules.MinPeriodSec, HeartbeatRules.MaxPeriodSec);
             RuleFor(x => x.GraceSec)
                 .InclusiveBetween(HeartbeatRules.MinGraceSec, HeartbeatRules.MaxGraceSec);
+
+            When(x => x.ScheduleTimes is null, () =>
+                RuleFor(x => x.IntervalSec)
+                    .InclusiveBetween(HeartbeatRules.MinPeriodSec, HeartbeatRules.MaxPeriodSec));
+
+            When(x => x.ScheduleTimes is not null, () =>
+            {
+                RuleFor(x => x.IntervalSec)
+                    .Null().WithMessage("Choose how often the job runs, or the times it runs, not both.");
+                RuleFor(x => x.ScheduleTimes)
+                    .Must(BeValidTimes)
+                    .WithMessage($"Enter 1 to {HeartbeatSchedule.MaxTimes} different times, such as 23:30.");
+                RuleFor(x => x.ScheduleDays)
+                    .Must(days => days is null
+                        || (days.Count is >= 1 and <= 7 && days.Distinct().Count() == days.Count
+                            && days.All(day => day is >= 0 and <= 6)))
+                    .WithMessage("Choose at least one day.");
+                RuleFor(x => x.ScheduleTimeZone)
+                    .Must(zone => TimeZones.Find(zone) is not null)
+                    .WithMessage("Choose a time zone.");
+            });
         });
 
         When(x => x.Type is MonitorType.Http or MonitorType.Keyword, () =>
@@ -79,6 +98,11 @@ public sealed class MonitorValidator : AbstractValidator<MonitorRequest>
         // SSL defaults to 443; TCP has no sensible default.
         RuleFor(x => x.Port).NotNull().When(x => x.Type is MonitorType.Tcp);
     }
+
+    private static bool BeValidTimes(IReadOnlyList<string>? times) =>
+        times is { Count: >= 1 and <= HeartbeatSchedule.MaxTimes }
+        && times.All(time => HeartbeatSchedule.TryParseTime(time, out _))
+        && times.Distinct().Count() == times.Count;
 
     // Private and internal addresses are blocked by the SSRF guard at check time (M4),
     // because a name can start resolving to one after the monitor is saved.

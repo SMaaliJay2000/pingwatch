@@ -21,8 +21,9 @@ internal sealed class CheckStore(PingWatchDbContext db, IOptions<CheckLimitOptio
 
         var hostBudget = limits.Value.PerHostPerMinute * CapHeadroom;
 
-        // Missed heartbeats first. Nothing is fetched to check one, so no host cap applies. A row is
-        // due only after a first ping: before that, there is no deadline to miss.
+        // Missed heartbeats first. Nothing is fetched to check one, so no host cap applies. A job that
+        // runs every so often is due only after a first ping, since before that there is no deadline
+        // to miss. One that runs at set times has a deadline from the start.
         var missed = await db.Monitors
             .FromSql($$"""
                 WITH due AS (
@@ -36,7 +37,7 @@ internal sealed class CheckStore(PingWatchDbContext db, IOptions<CheckLimitOptio
                                END) AS every_sec
                     FROM monitors AS m
                     JOIN accounts AS a ON a.id = m.account_id
-                    WHERE m.type = 'heartbeat' AND m.last_ping_at IS NOT NULL
+                    WHERE m.type = 'heartbeat' AND (m.last_ping_at IS NOT NULL OR m.schedule_minutes IS NOT NULL)
                       AND m.next_check_at <= {{now}} AND m.status <> 'paused'
                     ORDER BY m.next_check_at
                     LIMIT {{limit}}

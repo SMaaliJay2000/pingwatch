@@ -677,6 +677,10 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("expected_status");
 
+                    b.Property<DateTimeOffset?>("ExpectingSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expecting_since");
+
                     b.Property<int?>("GraceSec")
                         .HasColumnType("integer")
                         .HasColumnName("grace_sec");
@@ -731,6 +735,19 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Port")
                         .HasColumnType("integer")
                         .HasColumnName("port");
+
+                    b.PrimitiveCollection<int[]>("ScheduleDays")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("schedule_days");
+
+                    b.PrimitiveCollection<int[]>("ScheduleMinutes")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("schedule_minutes");
+
+                    b.Property<string>("ScheduleTimeZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("schedule_time_zone");
 
                     b.Property<string>("Status")
                         .IsRequired()

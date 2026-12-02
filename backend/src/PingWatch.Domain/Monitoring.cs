@@ -21,7 +21,8 @@ public class UptimeMonitor : ITenantOwned
     public int ConsecutiveFailures { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    // The next three belong to heartbeat monitors, where IntervalSec is how often the job runs.
+    // These belong to heartbeat monitors. IntervalSec is how often the job runs, unless it runs at
+    // set times (the schedule fields below), when IntervalSec is not used for timing.
 
     /// <summary>The secret part of the address the job calls.</summary>
     public string? HeartbeatToken { get; set; }
@@ -31,11 +32,63 @@ public class UptimeMonitor : ITenantOwned
 
     public DateTimeOffset? LastPingAt { get; set; }
 
-    /// <summary>True once the next ping is late. A monitor that was never pinged is not waiting yet.</summary>
-    public bool IsPingOverdue(DateTimeOffset now) => LastPingAt?.AddSeconds(IntervalSec + (GraceSec ?? 0)) <= now;
+    /// <summary>The time zone of the set times, as an IANA id. Null for a job that runs every so often.</summary>
+    public string? ScheduleTimeZone { get; set; }
 
-    /// <summary>Gives the job a full period and its grace, counted from the given time.</summary>
-    public void ExpectPingAfter(DateTimeOffset from) => NextCheckAt = from.AddSeconds(IntervalSec + (GraceSec ?? 0));
+    /// <summary>The days the job runs, as <see cref="DayOfWeek"/> numbers.</summary>
+    public int[]? ScheduleDays { get; set; }
+
+    /// <summary>The times of day the job runs, as minutes after midnight.</summary>
+    public int[]? ScheduleMinutes { get; set; }
+
+    /// <summary>Where the wait for the next ping is counted from: the last ping, or when watching began.</summary>
+    public DateTimeOffset? ExpectingSince { get; set; }
+
+    public bool RunsAtSetTimes => ScheduleMinutes is { Length: > 0 };
+
+    /// <summary>
+    /// When the next ping is late. A job that runs every so often is not waited for until its first
+    /// ping; one that runs at set times is, from the first slot after it was set up.
+    /// </summary>
+    public DateTimeOffset? PingDeadline => RunsAtSetTimes
+        ? DeadlineAfter(ExpectingSince ?? CreatedAt)
+        : LastPingAt is { } last ? DeadlineAfter(last) : null;
+
+    public bool IsPingOverdue(DateTimeOffset now) => PingDeadline <= now;
+
+    /// <summary>Gives the job its next period or slot, and its grace, counted from the given time.</summary>
+    public void ExpectPingAfter(DateTimeOffset from)
+    {
+        if (RunsAtSetTimes)
+        {
+            ExpectingSince = from;
+        }
+
+        NextCheckAt = DeadlineAfter(from);
+    }
+
+    /// <summary>Changes to any of this restart the wait.</summary>
+    public string ScheduleKey() =>
+        string.Join('|', IntervalSec, GraceSec, ScheduleTimeZone, string.Join(',', ScheduleDays ?? []),
+            string.Join(',', ScheduleMinutes ?? []));
+
+    private DateTimeOffset DeadlineAfter(DateTimeOffset from)
+    {
+        var grace = TimeSpan.FromSeconds(GraceSec ?? 0);
+
+        if (!RunsAtSetTimes)
+        {
+            return from.AddSeconds(IntervalSec) + grace;
+        }
+
+        // The zone was valid when saved. UTC is only a fallback for a system that has since lost it.
+        var zone = TimeZones.Find(ScheduleTimeZone) ?? TimeZoneInfo.Utc;
+        var slot = HeartbeatSchedule.NextSlotAfter(
+            from.AddSeconds(HeartbeatSchedule.EarlySec), zone, ScheduleDays ?? HeartbeatSchedule.EveryDay,
+            ScheduleMinutes!);
+
+        return slot + grace;
+    }
 
 
     /// <summary>Applies one check result, following the incident lifecycle in SPEC section 6.</summary>

@@ -7,7 +7,9 @@ namespace PingWatch.Application.Monitors;
 /// except <paramref name="ChannelIds"/>: leaving it out on update keeps the monitor's channels.
 /// On create it means all of them. An empty list means no alerts.
 /// For a heartbeat, <paramref name="IntervalSec"/> is how often the job runs, and
-/// <paramref name="GraceSec"/> how late its ping may be.
+/// <paramref name="GraceSec"/> how late its ping may be. Instead of an interval, a job can run at
+/// set times: <paramref name="ScheduleTimes"/> ("HH:mm", up to four) on <paramref name="ScheduleDays"/>
+/// (0 is Sunday; all days if left out), in <paramref name="ScheduleTimeZone"/>.
 /// </summary>
 public sealed record MonitorRequest(
     string? Name,
@@ -22,7 +24,10 @@ public sealed record MonitorRequest(
     int? TimeoutMs = null,
     int? IntervalSec = null,
     IReadOnlyList<Guid>? ChannelIds = null,
-    int? GraceSec = null);
+    int? GraceSec = null,
+    IReadOnlyList<string>? ScheduleTimes = null,
+    IReadOnlyList<int>? ScheduleDays = null,
+    string? ScheduleTimeZone = null);
 
 public sealed record MonitorResponse(
     Guid Id,
@@ -47,7 +52,13 @@ public sealed record MonitorResponse(
     // Null for every type but heartbeat.
     int? GraceSec,
     DateTimeOffset? LastPingAt,
-    string? HeartbeatToken);
+    string? HeartbeatToken,
+    // Set times, for a heartbeat that runs at them.
+    IReadOnlyList<string>? ScheduleTimes,
+    IReadOnlyList<int>? ScheduleDays,
+    string? ScheduleTimeZone,
+    // When the next ping is late, for a heartbeat that is being waited for.
+    DateTimeOffset? PingDueAt);
 
 public sealed record ResultsQuery(
     DateTimeOffset? From = null, DateTimeOffset? To = null, int Page = 1, int PageSize = 50);

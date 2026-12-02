@@ -220,7 +220,8 @@ export const topics: Topic[] = [
         items: [
           "Choose `New monitor` and pick `Cron job (heartbeat)`.",
           "Give it a name, such as `Nightly backup`.",
-          "Set `The job runs` to how often the job runs, for example `Daily`.",
+          "Choose how the job is timed. `At set times` is for a job that runs at a clock time, such as every night at 11:30 PM. `Every so often` is for a job that simply repeats, such as every 15 minutes.",
+          "For `At set times`, enter the time the job runs (add up to four), tick the days it runs on, and choose the time zone of the server the job runs on. For `Every so often`, set `The job runs` to how often it runs.",
           "Set `Grace time` to the job's run time plus some slack. A backup that takes 10 minutes needs about 30 minutes. Too short causes false alarms; too long delays the alert.",
           "Choose which channels should be told, then save.",
           "On the monitor's page, copy the `Ping address`. It looks like `https://your-pingwatch-address/hb/…` followed by a long secret.",
@@ -229,13 +230,13 @@ export const topics: Topic[] = [
       {
         kind: "note",
         title: "Pending is normal at first",
-        text: "Until the first call arrives the monitor shows Pending, counts nothing as late and sends no alerts. It becomes Up when your job calls the address for the first time.",
+        text: "A monitor that runs every so often shows Pending until the first call arrives. It counts nothing as late and sends no alerts until then. A monitor at set times is different: it is waited for from the first set time after you create it, so if the job doesn't call by then (plus the grace time), you are alerted even before the first call. Each monitor becomes Up when your job calls the address.",
       },
 
       { kind: "heading", text: "On a Windows server" },
       {
         kind: "text",
-        text: "This example runs a job every night at 11:30 PM with Task Scheduler. It tells PingWatch only when the job succeeded.",
+        text: "This example runs a job every night at 11:30 PM with Task Scheduler. It tells PingWatch only when the job succeeded. In PingWatch, choose `At set times`, enter `11:30 PM`, keep `Every day`, choose the time zone of the Windows server, and give it a grace time such as 30 minutes.",
       },
       {
         kind: "steps",
@@ -305,7 +306,16 @@ if ($LASTEXITCODE -eq 0) {
       { kind: "heading", text: "How lateness is decided" },
       {
         kind: "text",
-        text: "PingWatch doesn't know clock times. After each call it expects the next one one period plus the grace time later. With `Daily` and 30 minutes of grace, a job that normally finishes around 11:40 PM is fine even on a night when it finishes at 11:55 PM.",
+        text: "At set times: the call is due by the next set time plus the grace time. With 11:30 PM and 30 minutes of grace, a call that arrives by midnight is on time, even on a night when the job runs slowly. After each call, we look to the next set time on your days. A call that arrives up to a minute before a set time still counts for the earlier one.",
+      },
+      {
+        kind: "text",
+        text: "Every so often: after each call, the next one is expected one period plus the grace time later. With `Daily` and 30 minutes of grace, a job that normally finishes around 11:40 PM is fine even on a night when it finishes at 11:55 PM.",
+      },
+      {
+        kind: "note",
+        title: "Clock changes",
+        text: "If your time zone changes its clocks, a set time that the clocks skip counts as the moment they resume, and a set time that happens twice counts as the first one. A job on UTC is never affected.",
       },
       {
         kind: "text",
@@ -412,7 +422,7 @@ function isFromPingWatch(rawBody, header, secret) {
         kind: "table",
         head: ["Status", "Meaning"],
         rows: [
-          ["Pending", "Just created, with no result yet. A heartbeat monitor stays pending until its first call."],
+          ["Pending", "Just created, with no result yet. A heartbeat monitor stays pending until its first call. One at set times is also expected from its first set time."],
           ["Up", "The last check passed."],
           ["Down", "A check failed twice in a row. There is an open incident."],
           ["Paused", "You paused it. No checks run and no alerts are sent."],
@@ -584,7 +594,7 @@ function isFromPingWatch(rawBody, header, secret) {
           },
           {
             q: "My heartbeat monitor says Down, but the job ran.",
-            a: "The call was late, didn't happen, or went to an old address. Open the monitor and look at `Recent calls`. Check that the job's last step is the call, that it runs only when the job succeeds, and that the server can make outbound web requests. If the job sometimes takes longer, raise the `Grace time`.",
+            a: "The call was late, didn't happen, or went to an old address. Open the monitor and look at `Recent calls`. Check that the job's last step is the call, that it runs only when the job succeeds, and that the server can make outbound web requests. If the job sometimes takes longer, raise the `Grace time`. For a monitor at set times, also check the `Time zone`: a server on a different clock than the one you chose is the most common cause, and the monitor's page shows the times we expect and `Next call due by`.",
           },
           {
             q: "I can't add another monitor or choose that interval.",

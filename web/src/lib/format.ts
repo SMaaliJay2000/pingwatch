@@ -49,6 +49,41 @@ export function formatSpan(seconds: number) {
   return `${count} ${unit}${count === 1 ? "" : "s"}`;
 }
 
+/** Monday first, as most calendars show the week. Days are numbered from Sunday as 0. */
+export const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
+
+export function weekdayName(day: number) {
+  // 4 January 2026 is a Sunday.
+  return new Date(2026, 0, 4 + day).toLocaleDateString(undefined, {
+    weekday: "short",
+  });
+}
+
+/** "23:30" as this person's clock shows it, such as "11:30 PM". */
+export function formatClock(time: string) {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return new Date(2026, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/** "11:30 PM every day", "9:00 AM and 9:00 PM on weekdays", "9:00 AM on Mon, Wed". */
+export function formatSchedule(times: string[], days: number[]) {
+  const sorted = [...days].sort((a, b) => a - b);
+  const on =
+    sorted.length === 7
+      ? "every day"
+      : sorted.join() === "1,2,3,4,5"
+        ? "on weekdays"
+        : `on ${weekdayOrder
+            .filter((day) => sorted.includes(day))
+            .map(weekdayName)
+            .join(", ")}`;
+
+  return `${[...times].sort().map(formatClock).join(" and ")} ${on}`;
+}
+
 export function formatInterval(seconds: number) {
   if (seconds % 86_400 === 0)
     return seconds === 86_400 ? "Daily" : `Every ${seconds / 86_400} days`;
