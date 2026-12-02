@@ -72,7 +72,11 @@ export function IncidentList({ monitorId }: Props) {
   );
 }
 
-export function RecentChecks({ monitorId }: Props) {
+/** For a heartbeat, each row is a call that arrived or one that didn't. */
+export function RecentChecks({
+  monitorId,
+  isHeartbeat,
+}: Props & { isHeartbeat: boolean }) {
   const timeZone = useTimeZone();
 
   const checks = useQuery({
@@ -85,13 +89,15 @@ export function RecentChecks({ monitorId }: Props) {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Recent checks</h2>
+          <h2>{isHeartbeat ? "Recent calls" : "Recent checks"}</h2>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
         <ProblemAlert error={checks.error} />
         {checks.data?.items.length === 0 && (
-          <p className="text-muted-foreground">No checks yet.</p>
+          <p className="text-muted-foreground">
+            {isHeartbeat ? "No calls yet." : "No checks yet."}
+          </p>
         )}
         {checks.data && checks.data.items.length > 0 && (
           <Table>
@@ -99,9 +105,16 @@ export function RecentChecks({ monitorId }: Props) {
               <TableRow>
                 <TableHead>Time</TableHead>
                 <TableHead>Result</TableHead>
-                <TableHead>Status code</TableHead>
-                <TableHead className="text-right">Response</TableHead>
-                <TableHead>Error</TableHead>
+                {!isHeartbeat && (
+                  <>
+                    <TableHead>Status code</TableHead>
+                    <TableHead className="text-right">Response</TableHead>
+                  </>
+                )}
+                {/* Takes the spare width when there are fewer columns. */}
+                <TableHead className={isHeartbeat ? "w-full" : undefined}>
+                  Error
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -115,13 +128,23 @@ export function RecentChecks({ monitorId }: Props) {
                       tone={check.isUp ? "good" : "bad"}
                       icon={check.isUp ? CircleCheckIcon : CircleXIcon}
                     >
-                      {check.isUp ? "Passed" : "Failed"}
+                      {isHeartbeat
+                        ? check.isUp
+                          ? "Received"
+                          : "Missed"
+                        : check.isUp
+                          ? "Passed"
+                          : "Failed"}
                     </Pill>
                   </TableCell>
-                  <TableCell>{check.statusCode ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMs(check.responseMs)}
-                  </TableCell>
+                  {!isHeartbeat && (
+                    <>
+                      <TableCell>{check.statusCode ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMs(check.responseMs)}
+                      </TableCell>
+                    </>
+                  )}
                   <TableCell className="max-w-80 whitespace-normal">
                     {check.error}
                   </TableCell>

@@ -11,7 +11,7 @@ const isPort = (text: string) =>
 // The API checks everything again, including the plan's limits.
 export const monitorSchema = z
   .object({
-    type: z.enum(["http", "keyword", "tcp", "ssl"]),
+    type: z.enum(["http", "keyword", "tcp", "ssl", "heartbeat"]),
     name: z.string(),
     url: z.string(),
     method: z.enum(["get", "head", "post"]),
@@ -21,6 +21,7 @@ export const monitorSchema = z
     host: z.string(),
     port: z.string(),
     intervalSec: z.string(),
+    graceSec: z.string(),
     timeoutSec: z.string(),
     channelIds: z.array(z.string()),
   })
@@ -44,7 +45,7 @@ export const monitorSchema = z
           "Enter a full http or https URL, without a username or password.",
         );
       }
-    } else {
+    } else if (values.type !== "heartbeat") {
       const host = values.host.trim();
       if (!host || /[\s/]/.test(host))
         fail(
@@ -72,7 +73,12 @@ export const monitorSchema = z
     }
 
     const timeout = values.timeoutSec.trim();
-    if (timeout !== "" && !(Number(timeout) >= 1 && Number(timeout) <= 30)) {
+
+    if (
+      values.type !== "heartbeat" &&
+      timeout !== "" &&
+      !(Number(timeout) >= 1 && Number(timeout) <= 30)
+    ) {
       fail("timeoutSec", "Enter 1 to 30 seconds.");
     }
   });
@@ -94,6 +100,7 @@ export function toFormValues(
     host: monitor?.host ?? "",
     port: monitor?.port?.toString() ?? "",
     intervalSec: monitor?.intervalSec.toString() ?? "",
+    graceSec: monitor?.graceSec?.toString() ?? "",
     timeoutSec: monitor ? String(monitor.timeoutMs / 1000) : "",
     channelIds: monitor?.channelIds ?? defaultChannelIds,
   };
@@ -106,9 +113,23 @@ export function toFormValues(
 export function toRequest(values: MonitorFormValues, includeChannels: boolean) {
   const optional = (text: string) => text.trim() || undefined;
 
-  return {
+  const common = {
     name: values.name.trim(),
     type: values.type,
+    intervalSec: values.intervalSec ? Number(values.intervalSec) : undefined,
+    channelIds: includeChannels ? values.channelIds : undefined,
+  };
+
+  // Nothing is checked from our side, so there is no target and no timeout.
+  if (values.type === "heartbeat") {
+    return {
+      ...common,
+      graceSec: values.graceSec ? Number(values.graceSec) : undefined,
+    };
+  }
+
+  return {
+    ...common,
     ...(usesUrl(values.type)
       ? {
           url: values.url.trim(),
@@ -122,11 +143,9 @@ export function toRequest(values: MonitorFormValues, includeChannels: boolean) {
     ...(values.type === "keyword"
       ? { keyword: values.keyword, keywordMode: values.keywordMode }
       : {}),
-    intervalSec: values.intervalSec ? Number(values.intervalSec) : undefined,
     timeoutMs: values.timeoutSec.trim()
       ? Math.round(Number(values.timeoutSec) * 1000)
       : undefined,
-    channelIds: includeChannels ? values.channelIds : undefined,
   };
 }
 

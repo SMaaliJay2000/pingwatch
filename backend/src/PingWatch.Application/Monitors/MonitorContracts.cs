@@ -6,6 +6,8 @@ namespace PingWatch.Application.Monitors;
 /// Body of create and update. Everything optional is reset to its default when left out,
 /// except <paramref name="ChannelIds"/>: leaving it out on update keeps the monitor's channels.
 /// On create it means all of them. An empty list means no alerts.
+/// For a heartbeat, <paramref name="IntervalSec"/> is how often the job runs, and
+/// <paramref name="GraceSec"/> how late its ping may be.
 /// </summary>
 public sealed record MonitorRequest(
     string? Name,
@@ -19,7 +21,8 @@ public sealed record MonitorRequest(
     KeywordMode? KeywordMode = null,
     int? TimeoutMs = null,
     int? IntervalSec = null,
-    IReadOnlyList<Guid>? ChannelIds = null);
+    IReadOnlyList<Guid>? ChannelIds = null,
+    int? GraceSec = null);
 
 public sealed record MonitorResponse(
     Guid Id,
@@ -40,7 +43,11 @@ public sealed record MonitorResponse(
     decimal? Uptime24h,
     IReadOnlyList<Guid> ChannelIds,
     // Response times of the latest checks, oldest first. A failed check is null.
-    IReadOnlyList<int?> RecentResponseMs);
+    IReadOnlyList<int?> RecentResponseMs,
+    // Null for every type but heartbeat.
+    int? GraceSec,
+    DateTimeOffset? LastPingAt,
+    string? HeartbeatToken);
 
 public sealed record ResultsQuery(
     DateTimeOffset? From = null, DateTimeOffset? To = null, int Page = 1, int PageSize = 50);

@@ -14,6 +14,7 @@ using PingWatch.Application.StatusPages;
 using PingWatch.Application.Billing;
 using PingWatch.Infrastructure.Billing;
 using PingWatch.Infrastructure.Hosting;
+using PingWatch.Infrastructure.Checks;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +32,8 @@ var smtp = builder.Configuration.GetSection("Smtp").Get<SmtpOptions>()
 builder.Services.AddPingWatchAuth(builder.Configuration);
 builder.Services.AddInfrastructure(connectionString)
     .AddAccountServices()
+    // For heartbeat pings: they are recorded, and can raise alerts, like the worker's checks.
+    .AddCheckRecording()
     .AddSmtpEmail(smtp)
     // The API sends test alerts itself, and encrypts the settings the worker reads.
     .AddAlertSenders()

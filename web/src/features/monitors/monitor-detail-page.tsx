@@ -1,5 +1,11 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { ClockAlertIcon, ClockIcon, RefreshCwIcon, SearchXIcon } from "lucide-react";
+import {
+  ClockAlertIcon,
+  ClockIcon,
+  HourglassIcon,
+  RefreshCwIcon,
+  SearchXIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { EmptyState } from "@/components/empty-state";
@@ -12,10 +18,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
-import { formatInterval, formatUptime, timeAgo } from "@/lib/format";
+import {
+  formatInterval,
+  formatSpan,
+  formatUptime,
+  timeAgo,
+} from "@/lib/format";
 import type { Monitor, Stats, StatsRange } from "@/lib/types";
+import { HeartbeatAddress } from "./heartbeat-address";
 import { MonitorActions } from "./monitor-actions";
 import { IncidentList, RecentChecks } from "./monitor-history";
+import { monitorTarget } from "./monitor-target";
 import { useMonitor } from "./queries";
 import { ResponseTimeChart } from "./response-time-chart";
 import { StatusBadge } from "./status-badge";
@@ -33,6 +46,8 @@ const ranges: { value: StatsRange; label: string }[] = [
  */
 function isOverdue(monitor: Monitor, asOf: number) {
   return (
+    // A late heartbeat is the job's lateness, and shows as down.
+    monitor.type !== "heartbeat" &&
     monitor.status !== "paused" &&
     monitor.lastCheckedAt !== null &&
     asOf - Date.parse(monitor.lastCheckedAt) >
@@ -107,6 +122,8 @@ function Detail({
     });
   }, [queryClient, monitor.id, monitor.status, monitor.lastCheckedAt]);
   const selected = stats[ranges.findIndex((r) => r.value === range)];
+  const isHeartbeat = monitor.type === "heartbeat";
+  const lastSeen = isHeartbeat ? monitor.lastPingAt : monitor.lastCheckedAt;
 
   return (
     <>
@@ -120,19 +137,27 @@ function Detail({
         }
         description={
           <>
-            <span className="block break-all">
-              {monitor.url ?? `${monitor.host}:${monitor.port}`}
-            </span>
+            <span className="block break-all">{monitorTarget(monitor)}</span>
             <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               <span className="flex items-center gap-1.5">
                 <RefreshCwIcon aria-hidden="true" className="size-3.5" />
-                {formatInterval(monitor.intervalSec)}
+                {isHeartbeat
+                  ? `Expected ${formatInterval(monitor.intervalSec).toLowerCase()}`
+                  : formatInterval(monitor.intervalSec)}
               </span>
+              {monitor.graceSec !== null && (
+                <span className="flex items-center gap-1.5">
+                  <HourglassIcon aria-hidden="true" className="size-3.5" />
+                  {formatSpan(monitor.graceSec)} grace
+                </span>
+              )}
               <span className="flex items-center gap-1.5">
                 <ClockIcon aria-hidden="true" className="size-3.5" />
-                {monitor.lastCheckedAt
-                  ? `Last checked ${timeAgo(monitor.lastCheckedAt, asOf)}`
-                  : "Not checked yet"}
+                {lastSeen
+                  ? `${isHeartbeat ? "Last call" : "Last checked"} ${timeAgo(lastSeen, asOf)}`
+                  : isHeartbeat
+                    ? "No call yet"
+                    : "Not checked yet"}
               </span>
             </span>
           </>
@@ -154,6 +179,8 @@ function Detail({
         </Alert>
       )}
 
+      {isHeartbeat && <HeartbeatAddress monitor={monitor} />}
+
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {ranges.map(({ value, label }, index) => (
           <Card key={value} size="sm">
@@ -169,33 +196,36 @@ function Detail({
         ))}
       </dl>
 
-      <Card>
-        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>
-            <h2>Average response time</h2>
-          </CardTitle>
-          <SegmentedControl
-            label="Chart period"
-            options={ranges}
-            value={range}
-            onChange={setRange}
-          />
-        </CardHeader>
-        <CardContent>
-          <ProblemAlert error={selected.error} />
-          {selected.data ? (
-            <ResponseTimeChart
-              stats={selected.data}
-              intervalSec={monitor.intervalSec}
+      {/* A heartbeat has no response to time. */}
+      {!isHeartbeat && (
+        <Card>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>
+              <h2>Average response time</h2>
+            </CardTitle>
+            <SegmentedControl
+              label="Chart period"
+              options={ranges}
+              value={range}
+              onChange={setRange}
             />
-          ) : (
-            !selected.error && <Skeleton className="h-64 w-full" />
-          )}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            <ProblemAlert error={selected.error} />
+            {selected.data ? (
+              <ResponseTimeChart
+                stats={selected.data}
+                intervalSec={monitor.intervalSec}
+              />
+            ) : (
+              !selected.error && <Skeleton className="h-64 w-full" />
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <IncidentList monitorId={monitor.id} />
-      <RecentChecks monitorId={monitor.id} />
+      <RecentChecks monitorId={monitor.id} isHeartbeat={isHeartbeat} />
     </>
   );
 }

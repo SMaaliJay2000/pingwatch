@@ -21,6 +21,23 @@ public class UptimeMonitor : ITenantOwned
     public int ConsecutiveFailures { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    // The next three belong to heartbeat monitors, where IntervalSec is how often the job runs.
+
+    /// <summary>The secret part of the address the job calls.</summary>
+    public string? HeartbeatToken { get; set; }
+
+    /// <summary>How late a ping may be before it counts as missed.</summary>
+    public int? GraceSec { get; set; }
+
+    public DateTimeOffset? LastPingAt { get; set; }
+
+    /// <summary>True once the next ping is late. A monitor that was never pinged is not waiting yet.</summary>
+    public bool IsPingOverdue(DateTimeOffset now) => LastPingAt?.AddSeconds(IntervalSec + (GraceSec ?? 0)) <= now;
+
+    /// <summary>Gives the job a full period and its grace, counted from the given time.</summary>
+    public void ExpectPingAfter(DateTimeOffset from) => NextCheckAt = from.AddSeconds(IntervalSec + (GraceSec ?? 0));
+
+
     /// <summary>Applies one check result, following the incident lifecycle in SPEC section 6.</summary>
     public CheckTransition RecordCheck(bool isUp, DateTimeOffset now)
     {
@@ -36,6 +53,14 @@ public class UptimeMonitor : ITenantOwned
             var wasDown = Status == MonitorStatus.Down;
             Status = MonitorStatus.Up;
             ConsecutiveFailures = 0;
+
+            // Only a ping from the job makes a heartbeat succeed.
+            if (Type == MonitorType.Heartbeat)
+            {
+                LastPingAt = now;
+                ExpectPingAfter(now);
+            }
+
             return wasDown ? CheckTransition.Recovered : CheckTransition.NoChange;
         }
 
@@ -70,7 +95,10 @@ public class UptimeMonitor : ITenantOwned
         return true;
     }
 
-    /// <summary>Returns to pending and due now. Returns false if it wasn't paused.</summary>
+    /// <summary>
+    /// Returns to pending. A check is due now; a heartbeat's job gets a full period to call.
+    /// Returns false if it wasn't paused.
+    /// </summary>
     public bool Resume(DateTimeOffset now)
     {
         if (Status != MonitorStatus.Paused)
@@ -80,7 +108,16 @@ public class UptimeMonitor : ITenantOwned
 
         Status = MonitorStatus.Pending;
         ConsecutiveFailures = 0;
-        NextCheckAt = now;
+
+        if (Type == MonitorType.Heartbeat)
+        {
+            ExpectPingAfter(now);
+        }
+        else
+        {
+            NextCheckAt = now;
+        }
+        
         return true;
     }
 }

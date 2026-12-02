@@ -1,6 +1,6 @@
 // The API's responses. Enums arrive as snake_case text.
 
-export type MonitorType = "http" | "keyword" | "tcp" | "ssl";
+export type MonitorType = "http" | "keyword" | "tcp" | "ssl" | "heartbeat";
 export type MonitorStatus = "pending" | "up" | "down" | "paused";
 export type CheckMethod = "get" | "head" | "post";
 export type KeywordMode = "contains" | "not_contains";
@@ -28,6 +28,10 @@ export type Monitor = {
   channelIds: string[];
   /** Latest checks, oldest first. A failed check is null. */
   recentResponseMs: (number | null)[];
+  /** These three are null for every type but heartbeat. */
+  graceSec: number | null;
+  lastPingAt: string | null;
+  heartbeatToken: string | null;
 };
 
 export type Channel = {

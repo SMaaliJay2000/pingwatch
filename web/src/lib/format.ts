@@ -35,6 +35,20 @@ export function formatDateTime(iso: string, timeZone?: string) {
   });
 }
 
+/** "5 minutes", "1 hour", "2 days": in the largest unit that divides it exactly. */
+export function formatSpan(seconds: number) {
+  const [size, unit] =
+    seconds % 86_400 === 0
+      ? [86_400, "day"]
+      : seconds % 3600 === 0
+        ? [3600, "hour"]
+        : seconds % 60 === 0
+          ? [60, "minute"]
+          : [1, "second"];
+  const count = seconds / size;
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
 export function formatInterval(seconds: number) {
   if (seconds % 86_400 === 0)
     return seconds === 86_400 ? "Daily" : `Every ${seconds / 86_400} days`;

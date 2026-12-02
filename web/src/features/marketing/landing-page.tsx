@@ -26,7 +26,7 @@ const features = [
   {
     icon: ActivityIcon,
     title: "Checks that confirm before they alert",
-    text: "Watch websites, APIs, keywords, ports and SSL certificates. A failed check is tried again before anyone is told, so one blip doesn't wake you.",
+    text: "Watch websites, APIs, keywords, ports and SSL certificates, and hear when a cron job stops calling in. A failure is looked at twice before anyone is told, so one blip doesn't wake you.",
   },
   {
     icon: BellRingIcon,

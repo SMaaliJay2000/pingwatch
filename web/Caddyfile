@@ -15,6 +15,9 @@
 	}
 
 	@api path /api/* /health/live /health/ready
+	# /hb/ is where heartbeat monitors' jobs call. Without it here they would get the app's page,
+	# with a success status, and nothing would be recorded.
+	@api path /api/* /hb/* /health/live /health/ready
 	handle @api {
 		reverse_proxy api:8080
 	}

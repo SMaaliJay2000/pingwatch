@@ -23,19 +23,31 @@ import { NotFoundPage } from "./simple-pages";
 import { SettingsPage } from "@/features/settings/settings-page";
 
 // Long text that few visitors open, so it's loaded on demand.
-const policy = (name: "PrivacyPage" | "TermsPage" | "RefundPage") => ({
-  lazy: async () => ({
-    Component: (await import("@/features/marketing/policy-pages"))[name],
-  }),
+const loading = {
   HydrateFallback: () => (
     <p role="status" className="p-6 text-muted-foreground">
       Loading…
     </p>
   ),
+};
+
+const policy = (name: "PrivacyPage" | "TermsPage" | "RefundPage") => ({
+  lazy: async () => ({
+    Component: (await import("@/features/marketing/policy-pages"))[name],
+  }),
+  ...loading,
+});
+
+const manual = (name: "HelpPage" | "PublicHelpPage") => ({
+  lazy: async () => ({
+    Component: (await import("@/features/help/help-page"))[name],
+  }),
+  ...loading,
 });
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
+  { path: "/help", ...manual("PublicHelpPage") },
   { path: "/privacy", ...policy("PrivacyPage") },
   { path: "/terms", ...policy("TermsPage") },
   { path: "/refunds", ...policy("RefundPage") },
@@ -81,6 +93,7 @@ export const router = createBrowserRouter([
           { path: "status-pages/:id/edit", element: <StatusPageFormPage /> },
           { path: "billing", element: <BillingPage /> },
           { path: "settings", element: <SettingsPage /> },
+          { path: "help", ...manual("HelpPage") },
         ],
       },
     ],

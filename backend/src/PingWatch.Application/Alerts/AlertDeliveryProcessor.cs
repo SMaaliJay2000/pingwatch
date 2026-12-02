@@ -95,7 +95,7 @@ public sealed class AlertDeliveryProcessor(
                 DeliveryKind.SslWarning => AlertEvent.SslExpiring,
                 _ => throw new ArgumentOutOfRangeException(nameof(delivery), delivery.Kind, null),
             },
-            new AlertMonitor(monitor.Id, monitor.Name, monitor.Url ?? $"{monitor.Host}:{monitor.Port}"),
+            new AlertMonitor(monitor.Id, monitor.Name, AlertText.Target(monitor)),
             time.GetUtcNow(),
             $"{links.AppBaseUrl.TrimEnd('/')}/app/monitors/{monitor.Id}",
             context.Incident is { } incident

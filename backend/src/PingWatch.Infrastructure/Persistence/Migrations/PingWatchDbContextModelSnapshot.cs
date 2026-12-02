@@ -677,6 +677,15 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("expected_status");
 
+                    b.Property<int?>("GraceSec")
+                        .HasColumnType("integer")
+                        .HasColumnName("grace_sec");
+
+                    b.Property<string>("HeartbeatToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("heartbeat_token");
+
                     b.Property<string>("Host")
                         .HasMaxLength(253)
                         .HasColumnType("character varying(253)")
@@ -699,6 +708,10 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LastCheckedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_checked_at");
+
+                    b.Property<DateTimeOffset?>("LastPingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_ping_at");
 
                     b.Property<string>("Method")
                         .HasMaxLength(32)
@@ -748,6 +761,10 @@ namespace PingWatch.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AccountId")
                         .HasDatabaseName("ix_monitors_account_id");
+
+                    b.HasIndex("HeartbeatToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_monitors_heartbeat_token");
 
                     b.HasIndex("NextCheckAt")
                         .HasDatabaseName("ix_monitors_next_check_at");

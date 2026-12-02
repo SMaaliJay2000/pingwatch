@@ -19,17 +19,27 @@ public sealed class MonitorValidator : AbstractValidator<MonitorRequest>
         RuleFor(x => x.Type)
             .Cascade(CascadeMode.Stop)
             .NotNull()
-            .IsInEnum()
-            .NotEqual(MonitorType.Heartbeat).WithMessage("Heartbeat monitors are not available yet.");
+            .IsInEnum();
 
         RuleFor(x => x.TimeoutMs).InclusiveBetween(MonitorRules.MinTimeoutMs, MonitorRules.MaxTimeoutMs);
 
         RuleFor(x => x.IntervalSec)
-            .Cascade(CascadeMode.Stop)
             .Must(interval => interval is null || limits.AllowsInterval(interval.Value))
             .WithErrorCode(PlanLimitException.Code)
-            .WithMessage($"Your plan allows one check every {limits.MinIntervalSec} seconds at the most.")
-            .LessThanOrEqualTo(MonitorRules.MaxIntervalSec);
+            .WithMessage($"Your plan allows one check every {limits.MinIntervalSec} seconds at the most.");
+
+        // A heartbeat's interval is how often someone's job runs, which can be monthly.
+        RuleFor(x => x.IntervalSec)
+            .LessThanOrEqualTo(MonitorRules.MaxIntervalSec)
+            .When(x => x.Type is not MonitorType.Heartbeat);
+
+        When(x => x.Type is MonitorType.Heartbeat, () =>
+        {
+            RuleFor(x => x.IntervalSec)
+                .InclusiveBetween(HeartbeatRules.MinPeriodSec, HeartbeatRules.MaxPeriodSec);
+            RuleFor(x => x.GraceSec)
+                .InclusiveBetween(HeartbeatRules.MinGraceSec, HeartbeatRules.MaxGraceSec);
+        });
 
         When(x => x.Type is MonitorType.Http or MonitorType.Keyword, () =>
         {
