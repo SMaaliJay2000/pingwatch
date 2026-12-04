@@ -471,7 +471,8 @@ function isFromPingWatch(rawBody, header, secret) {
         title: "Good to know",
         items: [
           "Use `Pause` on a monitor's page before planned work. Choose `Resume` afterwards.",
-          "The monitor page shows uptime for 24 hours, 7 days, 30 days and 90 days, a response time chart, its incidents and its recent checks.",
+          "The monitor page shows uptime for 24 hours, 7 days, 30 days and 90 days, a response time chart, its incidents and its recent checks. The chart can also show just the last hour, with a point for every minute, which suits a monitor that is checked often.",
+          "Incidents and recent checks on a monitor's page show a page at a time. Use `Previous` and `Next` under the list to go further back.",
           `Check history is kept for ${historyLength(plans.free.retentionDays)} on Free, ${historyLength(plans.starter.retentionDays)} on Starter and ${historyLength(plans.pro.retentionDays)} on Pro.`,
           "Times appear in your time zone. Change it in Settings.",
         ],

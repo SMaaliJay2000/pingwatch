@@ -12,7 +12,7 @@ export type ChannelType =
   | "teams"
   | "telegram";
 export type PlanTier = "free" | "starter" | "pro";
-export type StatsRange = "24h" | "7d" | "30d" | "90d";
+export type StatsRange = "1h" | "24h" | "7d" | "30d" | "90d";
 
 export type Monitor = {
   id: string;

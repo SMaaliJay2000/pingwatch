@@ -37,11 +37,18 @@ import { useMonitor } from "./queries";
 import { ResponseTimeChart } from "./response-time-chart";
 import { StatusBadge } from "./status-badge";
 
+// The uptime cards show these.
 const ranges: { value: StatsRange; label: string }[] = [
   { value: "24h", label: "24 hours" },
   { value: "7d", label: "7 days" },
   { value: "30d", label: "30 days" },
   { value: "90d", label: "90 days" },
+];
+
+// The chart also has the last hour, in one-minute points, for a monitor that is checked often.
+const chartRanges: { value: StatsRange; label: string }[] = [
+  { value: "1h", label: "1 hour" },
+  ...ranges,
 ];
 
 /**
@@ -110,7 +117,7 @@ function Detail({
 }) {
   const [range, setRange] = useState<StatsRange>("24h");
   const stats = useQueries({
-    queries: ranges.map(({ value }) => ({
+    queries: chartRanges.map(({ value }) => ({
       queryKey: ["monitors", monitor.id, "stats", value],
       queryFn: () => api<Stats>(`/monitors/${monitor.id}/stats?range=${value}`),
     })),
@@ -125,7 +132,9 @@ function Detail({
       predicate: (query) => query.queryKey.length > 2,
     });
   }, [queryClient, monitor.id, monitor.status, monitor.lastCheckedAt]);
-  const selected = stats[ranges.findIndex((r) => r.value === range)];
+  const statsOf = (value: StatsRange) =>
+    stats[chartRanges.findIndex((r) => r.value === value)];
+  const selected = statsOf(range);
   const timeZone = useTimeZone();
   const isHeartbeat = monitor.type === "heartbeat";
   const lastSeen = isHeartbeat ? monitor.lastPingAt : monitor.lastCheckedAt;
@@ -204,18 +213,21 @@ function Detail({
       {isHeartbeat && <HeartbeatAddress monitor={monitor} />}
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {ranges.map(({ value, label }, index) => (
-          <Card key={value} size="sm">
-            <CardContent>
-              <dt className="text-sm text-muted-foreground">Uptime, {label}</dt>
-              <dd className="text-2xl font-semibold tracking-tight tabular-nums">
-                {stats[index].data
-                  ? formatUptime(stats[index].data.uptimePct)
-                  : "…"}
-              </dd>
-            </CardContent>
-          </Card>
-        ))}
+        {ranges.map(({ value, label }) => {
+          const uptime = statsOf(value).data?.uptimePct;
+          return (
+            <Card key={value} size="sm">
+              <CardContent>
+                <dt className="text-sm text-muted-foreground">
+                  Uptime, {label}
+                </dt>
+                <dd className="text-2xl font-semibold tracking-tight tabular-nums">
+                  {uptime === undefined ? "…" : formatUptime(uptime)}
+                </dd>
+              </CardContent>
+            </Card>
+          );
+        })}
       </dl>
 
       {/* A heartbeat has no response to time. */}
@@ -227,7 +239,7 @@ function Detail({
             </CardTitle>
             <SegmentedControl
               label="Chart period"
-              options={ranges}
+              options={chartRanges}
               value={range}
               onChange={setRange}
             />

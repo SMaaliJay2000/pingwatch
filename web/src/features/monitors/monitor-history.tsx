@@ -1,7 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CircleCheckIcon, CircleXIcon } from "lucide-react";
+import { useState } from "react";
 import { ProblemAlert } from "@/components/problem-alert";
 import { Pill } from "@/components/pill";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -18,13 +20,61 @@ import { useTimeZone } from "@/lib/account";
 
 type Props = { monitorId: string };
 
+const INCIDENTS_PER_PAGE = 10;
+const CHECKS_PER_PAGE = 10;
+
+/** Previous and Next, for a list that is read a page at a time. Nothing shows for a single page. */
+function Pager({
+  label,
+  page,
+  hasMore,
+  loading,
+  onPage,
+}: {
+  label: string;
+  page: number;
+  hasMore: boolean;
+  /** The next page is still on its way, and this one is the old one. */
+  loading: boolean;
+  onPage: (page: number) => void;
+}) {
+  if (page <= 1 && !hasMore) return null;
+
+  return (
+    <nav aria-label={label} className="flex items-center justify-end gap-3">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={page <= 1 || loading}
+        onClick={() => onPage(page - 1)}
+      >
+        Previous
+      </Button>
+      <span className="text-sm text-muted-foreground">Page {page}</span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!hasMore || loading}
+        onClick={() => onPage(page + 1)}
+      >
+        Next
+      </Button>
+    </nav>
+  );
+}
+
 export function IncidentList({ monitorId }: Props) {
   const timeZone = useTimeZone();
+  const [page, setPage] = useState(1);
 
   const incidents = useQuery({
-    queryKey: ["monitors", monitorId, "incidents"],
+    queryKey: ["monitors", monitorId, "incidents", page],
     queryFn: () =>
-      api<Paged<Incident>>(`/incidents?monitorId=${monitorId}&pageSize=10`),
+      api<Paged<Incident>>(
+        `/incidents?monitorId=${monitorId}&page=${page}&pageSize=${INCIDENTS_PER_PAGE}`,
+      ),
+    // The old page stays while the next one loads.
+    placeholderData: keepPreviousData,
   });
 
   return (
@@ -37,7 +87,9 @@ export function IncidentList({ monitorId }: Props) {
       <CardContent className="grid gap-3">
         <ProblemAlert error={incidents.error} />
         {incidents.data?.items.length === 0 && (
-          <p className="text-muted-foreground">No incidents. Good.</p>
+          <p className="text-muted-foreground">
+            {page > 1 ? "There are no more incidents." : "No incidents. Good."}
+          </p>
         )}
         {incidents.data && incidents.data.items.length > 0 && (
           <Table>
@@ -67,6 +119,13 @@ export function IncidentList({ monitorId }: Props) {
             </TableBody>
           </Table>
         )}
+        <Pager
+          label="Incident pages"
+          page={page}
+          hasMore={incidents.data?.hasMore ?? false}
+          loading={incidents.isPlaceholderData}
+          onPage={setPage}
+        />
       </CardContent>
     </Card>
   );
@@ -78,11 +137,16 @@ export function RecentChecks({
   isHeartbeat,
 }: Props & { isHeartbeat: boolean }) {
   const timeZone = useTimeZone();
+  const [page, setPage] = useState(1);
 
   const checks = useQuery({
-    queryKey: ["monitors", monitorId, "results"],
+    queryKey: ["monitors", monitorId, "results", page],
     queryFn: () =>
-      api<Paged<CheckResult>>(`/monitors/${monitorId}/results?pageSize=20`),
+      api<Paged<CheckResult>>(
+        `/monitors/${monitorId}/results?page=${page}&pageSize=${CHECKS_PER_PAGE}`,
+      ),
+    // The old page stays while the next one loads.
+    placeholderData: keepPreviousData,
   });
 
   return (
@@ -96,7 +160,13 @@ export function RecentChecks({
         <ProblemAlert error={checks.error} />
         {checks.data?.items.length === 0 && (
           <p className="text-muted-foreground">
-            {isHeartbeat ? "No calls yet." : "No checks yet."}
+            {page > 1
+              ? isHeartbeat
+                ? "There are no more calls."
+                : "There are no more checks."
+              : isHeartbeat
+                ? "No calls yet."
+                : "No checks yet."}
           </p>
         )}
         {checks.data && checks.data.items.length > 0 && (
@@ -153,6 +223,13 @@ export function RecentChecks({
             </TableBody>
           </Table>
         )}
+        <Pager
+          label={isHeartbeat ? "Call pages" : "Check pages"}
+          page={page}
+          hasMore={checks.data?.hasMore ?? false}
+          loading={checks.isPlaceholderData}
+          onPage={setPage}
+        />
       </CardContent>
     </Card>
   );

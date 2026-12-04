@@ -44,15 +44,15 @@ public sealed class MonitorReportService(IMonitorStore monitors, IMonitorHistory
     }
 
     /// <summary>
-    /// 24h and 7d come from raw results. 30d and 90d come from daily_stats, plus today's
+    /// 1h, 24h and 7d come from raw results. 30d and 90d come from daily_stats, plus today's
     /// raw results because the nightly rollup hasn't covered today yet.
     /// </summary>
     public async Task<StatsResponse?> GetStatsAsync(
         Guid monitorId, string range, CancellationToken cancellationToken)
     {
-        if (range is not ("24h" or "7d" or "30d" or "90d"))
+        if (range is not ("1h" or "24h" or "7d" or "30d" or "90d"))
         {
-            throw new ValidationException([new ValidationFailure("Range", "Use 24h, 7d, 30d or 90d.")]);
+            throw new ValidationException([new ValidationFailure("Range", "Use 1h, 24h, 7d, 30d or 90d.")]);
         }
 
         if (await monitors.FindAsync(monitorId, cancellationToken) is null)
@@ -63,6 +63,8 @@ public sealed class MonitorReportService(IMonitorStore monitors, IMonitorHistory
         var now = DateTimeOffset.UtcNow;
         IReadOnlyList<StatsBucket> buckets = range switch
         {
+            "1h" => await history.RawBucketsAsync(
+                monitorId, now.AddHours(-1), now, TimeSpan.FromMinutes(1), cancellationToken),
             "24h" => await history.RawBucketsAsync(
                 monitorId, now.AddHours(-24), now, TimeSpan.FromMinutes(5), cancellationToken),
             "7d" => await history.RawBucketsAsync(

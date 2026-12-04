@@ -28,6 +28,7 @@ type Point = Stats["series"][number] & { time: number };
 
 // How much time one point covers. The API's stats decide this.
 const slotMs: Record<Stats["range"], number> = {
+  "1h": 60_000,
   "24h": 5 * 60_000,
   "7d": 60 * 60_000,
   "30d": 24 * 60 * 60_000,
@@ -95,7 +96,7 @@ function Key({ opacity, label }: { opacity: number; label: string }) {
 // The 30 and 90 day points are whole UTC days, so their dates are read in UTC.
 function label(time: number, range: Stats["range"], timeZone?: string) {
   const date = new Date(time);
-  if (range === "24h")
+  if (range === "1h" || range === "24h")
     return date.toLocaleTimeString(undefined, {
       hour: "2-digit",
       minute: "2-digit",
@@ -125,7 +126,7 @@ function PointDetails({
   return (
     <div className="rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-md">
       <p className="font-medium">
-        {range === "24h" || range === "7d"
+        {range === "1h" || range === "24h" || range === "7d"
           ? formatDateTime(point.at, timeZone)
           : label(point.time, range)}
       </p>
@@ -191,8 +192,16 @@ export function ResponseTimeChart({ stats, intervalSec }: Props) {
         >
           <defs>
             <linearGradient id={washId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-avgMs)" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="var(--color-avgMs)" stopOpacity={0} />
+              <stop
+                offset="0%"
+                stopColor="var(--color-avgMs)"
+                stopOpacity={0.22}
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--color-avgMs)"
+                stopOpacity={0}
+              />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} />
@@ -236,7 +245,11 @@ export function ResponseTimeChart({ stats, intervalSec }: Props) {
             // Otherwise nothing shows over a point with no response time: where it was down.
             filterNull={false}
             content={(props) => (
-              <PointDetails {...props} range={stats.range} timeZone={timeZone} />
+              <PointDetails
+                {...props}
+                range={stats.range}
+                timeZone={timeZone}
+              />
             )}
           />
           <Area
