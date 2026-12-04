@@ -78,7 +78,7 @@ public sealed class AlertDeliveryProcessor(
         && context.Monitor.Status != MonitorStatus.Paused
         // Covers a downgrade.
         && Plans.For(context.Plan).AllowsChannel(context.Channel.Type)
-        && (context.Channel.Type != AlertChannelType.Email || context.Channel.IsVerified)
+        && context.Channel.CanDeliver
         && (delivery.Kind != DeliveryKind.Reminder
             || (context.Channel.SendReminders && context.Incident is { ResolvedAt: null }));
 

@@ -236,6 +236,6 @@ public static class ChatPayload
     private static object TeamsLine(object run, string spacing = "Default") =>
         new { type = "RichTextBlock", spacing, inlines = new[] { run } };
 
-    private static string Text(AlertMessage message) =>
+    public static string Text(AlertMessage message) =>
         $"{AlertText.Title(message)}\n{AlertText.Details(message)}";
 }

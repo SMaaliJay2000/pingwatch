@@ -11,7 +11,7 @@ export const plans = {
     minIntervalSec: 300,
     retentionDays: 7,
     statusPages: 1,
-    alerts: "Email alerts",
+    alerts: "Email and Telegram alerts",
     rank: 0,
   },
   starter: {
@@ -21,7 +21,7 @@ export const plans = {
     minIntervalSec: 60,
     retentionDays: 90,
     statusPages: 3,
-    alerts: "Email, webhook, Slack and Discord alerts",
+    alerts: "Email, Telegram, webhook, Slack and Discord alerts",
     rank: 1,
   },
   pro: {
@@ -31,7 +31,7 @@ export const plans = {
     minIntervalSec: 30,
     retentionDays: 365,
     statusPages: 10,
-    alerts: "Email, webhook, Slack, Discord and Microsoft Teams alerts",
+    alerts: "Email, Telegram, webhook, Slack, Discord and Microsoft Teams alerts",
     rank: 2,
   },
 } satisfies Record<PlanTier, unknown>;

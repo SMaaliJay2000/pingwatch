@@ -54,12 +54,14 @@ builder.Services.AddSingleton(new MonitoringOptions(builder.Configuration["Monit
 builder.Services.AddScoped<CheckExecutor>();
 builder.Services.AddScoped<RollupJob>();
 builder.Services.AddScoped<AlertDeliveryProcessor>();
+builder.Services.AddScoped<TelegramLinker>();
 
 builder.Services.AddHostedService<RollupService>();
 builder.Services.AddHostedService<SchedulerService>();
 builder.Services.AddHostedService<CheckConsumerService>();
 builder.Services.AddHostedService<SchedulerWatchdog>();
 builder.Services.AddHostedService<AlertDispatcherService>();
+builder.Services.AddHostedService<TelegramPollerService>();
 
 builder.Services.AddHealthChecks().AddCheck<SchedulerHealthCheck>("scheduler");
 

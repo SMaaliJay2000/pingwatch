@@ -184,7 +184,7 @@ public sealed class BillingWebhookService(
         return silenced.Count;
     }
 
-    // The dispatcher's own rule: the plan allows the type, and an email address has agreed.
+    // The dispatcher's own rule: the plan allows the type, and an email address has agreed or a chat is linked.
     private static bool Delivers(AlertChannel channel, PlanLimits limits) =>
-        limits.AllowsChannel(channel.Type) && (channel.Type != AlertChannelType.Email || channel.IsVerified);
+        limits.AllowsChannel(channel.Type) && channel.CanDeliver;
 }

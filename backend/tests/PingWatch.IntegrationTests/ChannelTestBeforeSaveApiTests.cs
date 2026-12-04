@@ -121,7 +121,6 @@ public class ChannelTestBeforeSaveApiTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData("telegram")]
     [InlineData(null)]
     public async Task A_type_that_is_not_available_is_refused(string? type)
     {

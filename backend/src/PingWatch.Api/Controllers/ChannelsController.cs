@@ -52,6 +52,12 @@ public sealed class ChannelsController(ChannelService channels) : ControllerBase
     public async Task<ActionResult<ChannelTestResponse>> Test(Guid id, CancellationToken cancellationToken) =>
         OrNotFound(await channels.TestAsync(id, cancellationToken));
 
+    /// <summary>For a Telegram channel: a new link to press Start from, when the last one has expired.</summary>
+    [HttpPost("{id:guid}/telegram-link")]
+    [EnableRateLimiting(RateLimitPolicies.ChannelSend)]
+    public async Task<ActionResult<ChannelResponse>> NewTelegramLink(Guid id, CancellationToken cancellationToken) =>
+        OrNotFound(await channels.NewTelegramLinkAsync(id, cancellationToken));
+
     /// <summary>Opened from the confirmation email, by someone who may have no account.</summary>
     [HttpPost("verify")]
     [AllowAnonymous]

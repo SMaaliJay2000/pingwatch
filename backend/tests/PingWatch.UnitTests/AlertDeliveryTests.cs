@@ -279,7 +279,6 @@ public class ChannelValidatorTests
     }
 
     [Theory]
-    [InlineData(AlertChannelType.Telegram)]
     [InlineData(AlertChannelType.Sms)]
     [InlineData(null)]
     [InlineData((AlertChannelType)99)]

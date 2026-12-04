@@ -4,7 +4,13 @@ export type MonitorType = "http" | "keyword" | "tcp" | "ssl" | "heartbeat";
 export type MonitorStatus = "pending" | "up" | "down" | "paused";
 export type CheckMethod = "get" | "head" | "post";
 export type KeywordMode = "contains" | "not_contains";
-export type ChannelType = "email" | "webhook" | "slack" | "discord" | "teams";
+export type ChannelType =
+  | "email"
+  | "webhook"
+  | "slack"
+  | "discord"
+  | "teams"
+  | "telegram";
 export type PlanTier = "free" | "starter" | "pro";
 export type StatsRange = "24h" | "7d" | "30d" | "90d";
 
@@ -48,6 +54,10 @@ export type Channel = {
   hasSecret: boolean;
   isVerified: boolean;
   sendReminders: boolean;
+  /** Telegram: the chat that is linked, and, while a link is open, where to press Start. */
+  chatName: string | null;
+  telegramLink: string | null;
+  telegramGroupLink: string | null;
 };
 
 export type Account = {
@@ -66,6 +76,8 @@ export type Usage = {
   minIntervalSec: number;
   retentionDays: number;
   alertChannels: string[];
+  /** The bot's @name when Telegram is set up on the server, so it can be offered. */
+  telegramBot: string | null;
 };
 
 export type SubscriptionStatus =

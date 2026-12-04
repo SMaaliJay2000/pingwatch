@@ -32,4 +32,9 @@ export const useChannels = () =>
   useQuery({
     queryKey: ["channels"],
     queryFn: () => api<Channel[]>("/channels"),
+    // While a Telegram link is open, the person is pressing Start in the other app.
+    refetchInterval: (query) =>
+      query.state.data?.some((channel) => channel.telegramLink !== null)
+        ? 3_000
+        : false,
   });

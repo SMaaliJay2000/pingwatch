@@ -47,6 +47,7 @@ public sealed class ChannelService(
     IEnumerable<IAlertSender> senders,
     IEmailSender email,
     IConfirmationThrottle confirmations,
+    TelegramOptions telegram,
     AuthLinkOptions links,
     TimeProvider time,
     ILogger<ChannelService> logger)
@@ -76,6 +77,12 @@ public sealed class ChannelService(
         await RequirePlanAllowsAsync(type, cancellationToken);
 
         var config = ConfigFor(type, request);
+        if (type == AlertChannelType.Telegram)
+        {
+            RequireTelegram();
+            config = NewTelegramLink(config);
+        }
+
         var channel = await accountLock.WithAccountLockAsync(
             async () =>
             {
@@ -128,7 +135,8 @@ public sealed class ChannelService(
         await ChannelValidator.Instance.ValidateAndThrowAsync(merged, cancellationToken);
         await RequirePlanAllowsAsync(channel.Type, cancellationToken);
 
-        var config = ConfigFor(channel.Type, merged);
+        // A Telegram channel has nothing to edit but its reminders. Its chat is kept.
+        var config = channel.Type == AlertChannelType.Telegram ? current : ConfigFor(channel.Type, merged);
         var destinationChanged = config.Url != current.Url
             || !string.Equals(config.Email, current.Email, StringComparison.OrdinalIgnoreCase);
 
@@ -165,6 +173,12 @@ public sealed class ChannelService(
 
         var account = await RequirePlanAllowsAsync(channel.Type, cancellationToken);
         var config = protector.Unprotect(channel.ConfigJson);
+
+        if (channel.Type == AlertChannelType.Telegram && config.ChatId is null)
+        {
+            return new ChannelTestResponse(
+                false, "This channel isn't connected to a Telegram chat yet. Press Connect and then Start in Telegram.");
+        }
 
         // An address that hasn't agreed gets nothing but the request to agree.
         if (channel.Type == AlertChannelType.Email && !channel.IsVerified)
@@ -204,6 +218,12 @@ public sealed class ChannelService(
         var account = await RequirePlanAllowsAsync(type, cancellationToken);
         var config = ConfigFor(type, request);
 
+        // There is no chat to try until it has been linked, which needs the channel to exist.
+        if (type == AlertChannelType.Telegram)
+        {
+            return new ChannelTestResponse(false, "Add the channel first, then connect it to a Telegram chat.");
+        }
+
         if (type == AlertChannelType.Email
             && !await channels.IsAccountEmailAsync(config.Email!, cancellationToken))
         {
@@ -233,6 +253,28 @@ public sealed class ChannelService(
         channel.IsVerified = true;
         await channels.SaveAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>A fresh link for a Telegram channel, such as when the last one has expired.</summary>
+    public async Task<ChannelResponse?> NewTelegramLinkAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var channel = await channels.FindAsync(id, cancellationToken);
+        if (channel is null)
+        {
+            return null;
+        }
+
+        if (channel.Type != AlertChannelType.Telegram)
+        {
+            throw Invalid("Type", "Only a Telegram channel has a link.");
+        }
+
+        RequireTelegram();
+        await RequirePlanAllowsAsync(channel.Type, cancellationToken);
+        channel.ConfigJson = protector.Protect(NewTelegramLink(protector.Unprotect(channel.ConfigJson)));
+        await channels.SaveAsync(cancellationToken);
+
+        return ToResponse(channel);
     }
 
     /// <summary>
@@ -279,6 +321,21 @@ public sealed class ChannelService(
 
     private Guid AccountId =>
         tenant.AccountId ?? throw new InvalidOperationException("There is no current account.");
+
+    private void RequireTelegram()
+    {
+        if (!telegram.IsConfigured)
+        {
+            throw Invalid("Type", "Telegram isn't set up on this server.");
+        }
+    }
+
+    // The chat already linked, if any, keeps receiving alerts until another one is linked.
+    private ChannelConfig NewTelegramLink(ChannelConfig config) => config with
+    {
+        LinkSecret = TelegramLink.NewSecret(),
+        LinkExpiresAt = time.GetUtcNow() + TelegramLink.Lifetime,
+    };
 
     private async Task<Account> RequirePlanAllowsAsync(AlertChannelType type, CancellationToken cancellationToken)
     {
@@ -359,6 +416,12 @@ public sealed class ChannelService(
     {
         var config = protector.Unprotect(channel.ConfigJson);
 
+        // Open only while the code is fresh. "start" is for a private chat, "startgroup" for adding the bot to a group.
+        string? OpenLink(string parameter) =>
+            telegram.IsConfigured && config.LinkSecret is not null && config.LinkExpiresAt > time.GetUtcNow()
+                ? $"https://t.me/{telegram.BotUsername}?{parameter}={TelegramLink.Payload(channel.Id, config.LinkSecret)}"
+                : null;
+
         return new ChannelResponse(
             channel.Id,
             channel.Type,
@@ -366,7 +429,10 @@ public sealed class ChannelService(
             config.Url is null ? null : Mask(config.Url),
             !string.IsNullOrEmpty(config.Secret),
             channel.IsVerified,
-            channel.SendReminders);
+            channel.SendReminders,
+            config.ChatName,
+            OpenLink("start"),
+            OpenLink("startgroup"));
     }
 
     // Enough to tell two channels apart: the host and the last four characters.
@@ -390,6 +456,7 @@ public sealed class ChannelService(
         AlertChannelType.Email => new ChannelConfig(Email: request.Email),
         AlertChannelType.Webhook => new ChannelConfig(
             Url: request.Url, Secret: string.IsNullOrEmpty(request.Secret) ? null : request.Secret),
+        AlertChannelType.Telegram => new ChannelConfig(),
         _ => new ChannelConfig(Url: request.Url),
     };
 

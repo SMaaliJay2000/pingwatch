@@ -224,7 +224,7 @@ public class AlertSenderTests
         services.GetServices<IAlertSender>().Select(s => s.Type).Should().BeEquivalentTo(
         [
             AlertChannelType.Email, AlertChannelType.Webhook, AlertChannelType.Slack, AlertChannelType.Discord,
-            AlertChannelType.Teams,
+            AlertChannelType.Teams, AlertChannelType.Telegram,
         ]);
     }
 

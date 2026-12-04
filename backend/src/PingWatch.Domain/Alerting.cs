@@ -14,6 +14,12 @@ public class AlertChannel : ITenantOwned
     /// this only records that a test alert got through.
     /// </summary>
     public bool IsVerified { get; set; }
+    
+    /// <summary>
+    /// Whether alerts may be sent at all. An email address must have agreed, and a Telegram
+    /// chat must have been linked.
+    /// </summary>
+    public bool CanDeliver => Type is not (AlertChannelType.Email or AlertChannelType.Telegram) || IsVerified;
 
     /// <summary>Whether to repeat the alert every hour while a monitor stays down.</summary>
     public bool SendReminders { get; set; } = true;

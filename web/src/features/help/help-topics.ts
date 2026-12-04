@@ -340,7 +340,7 @@ if ($LASTEXITCODE -eq 0) {
     id: "alerts",
     title: "Alert channels",
     icon: BellRingIcon,
-    summary: "Choose where alerts go: email, Slack, Discord, Teams or your own server.",
+    summary: "Choose where alerts go: email, Telegram, Slack, Discord, Teams or your own server.",
     open: [{ to: "/app/channels", label: "Open Channels" }],
     blocks: [
       {
@@ -367,6 +367,33 @@ if ($LASTEXITCODE -eq 0) {
       {
         kind: "text",
         text: "Enter the address. If it isn't yours, we send a message to it first, and alerts start only after that person confirms. Until then the channel shows `Not confirmed yet`.",
+      },
+      { kind: "heading", text: "Telegram" },
+      {
+        kind: "text",
+        text: "Telegram needs no address or URL. We have one PingWatch bot, and you link it to the chat you want, which can be you alone or a group. The steps differ a little from the other types:",
+      },
+      {
+        kind: "steps",
+        title: "Connect Telegram",
+        items: [
+          "Under `Add a channel`, choose `Telegram` and then `Add channel`. If you don't see Telegram, it isn't set up on this server yet.",
+          "On the new channel, choose `Connect to Telegram`.",
+          "Choose `Open Telegram`, or `Add to a group` for a group. Telegram opens with the PingWatch bot.",
+          "Press `Start` in Telegram (in a group, choose the group and then press `Start`). The bot replies `Connected`.",
+          "Back in PingWatch, the channel changes to the chat's name within a few seconds. Choose `Send test` on the channel to check it.",
+        ],
+      },
+      {
+        kind: "list",
+        title: "Good to know",
+        items: [
+          "The link is good for 15 minutes and works once. Choose `Connect to Telegram` again for a new one.",
+          "To send alerts to a different chat, choose `Connect a different chat`. The old chat stays connected until the new one is.",
+          "Until a chat is connected, the channel shows `Not connected` and gets no alerts.",
+          "Alerts arrive as plain messages. Anyone in a group can read them, so use a group only for people who should see your monitors' names.",
+          "If you remove the bot from a group, or block it, alerts to that chat fail. Connect the channel again.",
+        ],
       },
       { kind: "heading", text: "Slack" },
       {
@@ -583,6 +610,10 @@ function isFromPingWatch(rawBody, header, secret) {
           {
             q: "I added a channel, but my existing monitors don't use it.",
             a: "A new channel is used by new monitors only. Edit each existing monitor and tick the channel.",
+          },
+          {
+            q: "Telegram says Not connected, or the test message doesn't arrive.",
+            a: "Choose `Connect to Telegram` and press `Start` in the chat that opens. The link works for 15 minutes and only once, so ask for a new one if it has expired. For a group, use `Add to a group`, and make sure the bot wasn't removed or blocked since. If the page still says `Waiting for Start`, press `Start` again in Telegram.",
           },
           {
             q: "Slack, Discord or Teams doesn't show the test message.",

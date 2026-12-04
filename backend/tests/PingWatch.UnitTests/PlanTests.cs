@@ -37,13 +37,13 @@ public class PlanTests
     }
 
     [Fact]
-    public void Free_allows_email_only()
+    public void Free_allows_email_and_telegram()
     {
-        Plans.Free.AllowedChannels.Should().BeEquivalentTo([AlertChannelType.Email]);
+        Plans.Free.AllowedChannels.Should().BeEquivalentTo([AlertChannelType.Email, AlertChannelType.Telegram]);
     }
 
     [Fact]
-    public void Starter_adds_webhook_slack_and_discord()
+    public void Starter_adds_webhook_slack_discord_and_telegram()
     {
         Plans.Starter.AllowedChannels.Should().BeEquivalentTo(
         [
@@ -51,6 +51,7 @@ public class PlanTests
             AlertChannelType.Webhook,
             AlertChannelType.Slack,
             AlertChannelType.Discord,
+            AlertChannelType.Telegram,
         ]);
     }
 
