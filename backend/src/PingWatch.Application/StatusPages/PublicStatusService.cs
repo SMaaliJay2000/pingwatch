@@ -20,6 +20,11 @@ public interface IPublicStatusReader
     /// <summary>Published pages only.</summary>
     Task<PublishedPage?> FindAsync(string slug, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Published pages with this custom domain, whose account is on a plan that includes one.
+    /// </summary>
+    Task<PublishedPage?> FindByDomainAsync(string domain, CancellationToken cancellationToken);
+
     /// <summary>In page order, named as the page should show them.</summary>
     Task<IReadOnlyList<PublishedMonitor>> MonitorsAsync(PublishedPage page, CancellationToken cancellationToken);
 
@@ -44,11 +49,26 @@ public sealed class PublicStatusService(IPublicStatusReader reader, TimeProvider
     public async Task<PublicStatusResponse?> GetAsync(string slug, CancellationToken cancellationToken)
     {
         var page = await reader.FindAsync(slug.ToLowerInvariant(), cancellationToken);
-        if (page is null)
-        {
-            return null;
-        }
+        return page is null ? null : await BuildAsync(page, cancellationToken);
+    }
 
+    /// <summary>The page shown at a customer's own domain.</summary>
+    public async Task<PublicStatusResponse?> GetByDomainAsync(string domain, CancellationToken cancellationToken)
+    {
+        var page = await reader.FindByDomainAsync(CustomDomains.Normalize(domain), cancellationToken);
+        return page is null ? null : await BuildAsync(page, cancellationToken);
+    }
+
+    /// <summary>Whether a domain is one we serve, which is what decides if it may get a certificate.</summary>
+    public async Task<bool> ServesDomainAsync(string? domain, CancellationToken cancellationToken)
+    {
+        var name = CustomDomains.Normalize(domain);
+
+        return CustomDomains.IsValid(name) && await reader.FindByDomainAsync(name, cancellationToken) is not null;
+    }
+
+    private async Task<PublicStatusResponse> BuildAsync(PublishedPage page, CancellationToken cancellationToken)
+    {
         var now = time.GetUtcNow();
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var firstDay = today.AddDays(1 - StatusPageRules.HistoryDays);

@@ -510,6 +510,32 @@ function isFromPingWatch(rawBody, header, secret) {
           `You can have ${plans.free.statusPages} status page on Free, ${plans.starter.statusPages} on Starter and ${plans.pro.statusPages} on Pro.`,
         ],
       },
+      { kind: "heading", text: "Your own domain (Pro plan)" },
+      {
+        kind: "text",
+        text: "On the Pro plan a page can also be shown at a name of yours, such as `status.example.com`, with its own secure connection. Visitors see only the status page there, never the rest of PingWatch.",
+      },
+      {
+        kind: "steps",
+        title: "Use your own domain",
+        items: [
+          "Pick a name in front of a domain you own, such as `status.example.com`. A bare `example.com` doesn't work, because it can't have a `CNAME` record.",
+          "At the company that manages your domain's DNS, add a `CNAME` record for that name. Its value is the address you use to open PingWatch, the part after `https://`.",
+          "Wait a few minutes. Then edit your status page, type the name into `Your own domain` and save. We check that it leads to PingWatch, and say so if it doesn't yet. Try again later.",
+          "Open `https://` followed by your name. The very first visit can take several seconds while the secure connection is set up. After that it is fast.",
+        ],
+      },
+      {
+        kind: "list",
+        title: "Good to know",
+        items: [
+          "The page stays available at its `/s/` address too.",
+          "If your DNS provider hides your address behind a proxy, such as Cloudflare's orange cloud, turn the proxy off for this record. We can't tell that it leads to us otherwise.",
+          "To stop using the domain, empty the `Your own domain` box and save. Then delete the `CNAME` record at your DNS provider too: a record left behind could let someone else point your name at their page.",
+          "If your plan stops including it, the domain stops showing the page. It stays saved, and you can take it off.",
+          "A hidden page isn't shown at your domain either.",
+        ],
+      },
     ],
   },
   {
@@ -618,6 +644,14 @@ function isFromPingWatch(rawBody, header, secret) {
           {
             q: "Slack, Discord or Teams doesn't show the test message.",
             a: "Check that the URL is complete and starts as shown in the `Alert channels` topic. For Teams, the workflow must allow anyone to trigger it. Create a new webhook and try again if you aren't sure.",
+          },
+          {
+            q: "I can't save my own domain: it says the name doesn't lead to PingWatch yet.",
+            a: "We look the name up when you save. Check that you added a `CNAME` record for exactly that name, with the address you use to open PingWatch as its value, and wait a few minutes: DNS changes aren't instant. If your DNS provider proxies the record (Cloudflare's orange cloud), turn that off. A bare domain such as `example.com` can't have a `CNAME`; use a name like `status.example.com`.",
+          },
+          {
+            q: "My own domain shows an error, or the page doesn't open there.",
+            a: "The page must be published and your plan must include your own domain. The first visit can take several seconds while the secure connection is set up, so try again. A browser warning about the certificate usually means the DNS record doesn't point to PingWatch (any more).",
           },
           {
             q: "My heartbeat monitor stays Pending.",

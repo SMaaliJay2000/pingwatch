@@ -41,6 +41,7 @@ builder.Services.AddInfrastructure(connectionString)
     .AddPaddleBilling(builder.Configuration);
 
 builder.Services.AddSingleton(new AuthLinkOptions(appBaseUrl));
+builder.Services.AddSingleton(new CustomDomainOptions(new Uri(appBaseUrl).Host));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AccountSettingsService>();

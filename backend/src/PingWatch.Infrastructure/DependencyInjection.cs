@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IChannelStore, ChannelStore>();
         services.AddScoped<IStatusPageStore, StatusPageStore>();
         services.AddScoped<IPublicStatusReader, PublicStatusReader>();
+        services.AddScoped<ICustomDomainDns, CustomDomainDns>(); 
         services.AddSingleton<IConfirmationThrottle, ConfirmationThrottle>();
 
         return services;

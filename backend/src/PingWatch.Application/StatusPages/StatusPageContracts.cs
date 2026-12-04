@@ -6,15 +6,17 @@ namespace PingWatch.Application.StatusPages;
 
 /// <summary>
 /// Body of create and update. <paramref name="Monitors"/> is in the order the page shows them.
-/// Leaving it, or <paramref name="IsPublic"/>, out on update keeps what is there.
-/// On create they mean no monitors, and published.
+/// Leaving it, <paramref name="IsPublic"/> or <paramref name="CustomDomain"/> out on update keeps
+/// what is there. On create they mean no monitors, published, and no domain.
+/// An empty <paramref name="CustomDomain"/> removes the domain.
 /// </summary>
 public sealed record StatusPageRequest(
     string? Slug,
     string? Title,
     string? LogoUrl = null,
     bool? IsPublic = null,
-    IReadOnlyList<StatusPageMonitorItem>? Monitors = null);
+    IReadOnlyList<StatusPageMonitorItem>? Monitors = null,
+    string? CustomDomain = null);
 
 /// <summary>Without a display name, the page shows the monitor's own name.</summary>
 public sealed record StatusPageMonitorItem(Guid MonitorId, string? DisplayName = null);
@@ -25,7 +27,8 @@ public sealed record StatusPageResponse(
     string Title,
     string? LogoUrl,
     bool IsPublic,
-    IReadOnlyList<StatusPageMonitorItem> Monitors);
+    IReadOnlyList<StatusPageMonitorItem> Monitors,
+    string? CustomDomain = null);
 
 /// <summary>
 /// Everything an anonymous visitor may see. No ids, URLs, hosts or failure causes:
@@ -74,6 +77,11 @@ public sealed partial class StatusPageValidator : AbstractValidator<StatusPageRe
             .MaximumLength(2048)
             .Must(BeHttpsUrl).WithMessage("Enter a full https URL, without a username or password.")
             .When(x => !string.IsNullOrEmpty(x.LogoUrl));
+
+        RuleFor(x => x.CustomDomain)
+            .Must(domain => CustomDomains.IsValid(domain!))
+            .WithMessage("Enter a name such as status.example.com, without https:// or a path.")
+            .When(x => !string.IsNullOrEmpty(x.CustomDomain));
 
         RuleFor(x => x.Monitors)
             .Cascade(CascadeMode.Stop)

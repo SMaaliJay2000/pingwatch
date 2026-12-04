@@ -10,6 +10,7 @@ namespace PingWatch.Infrastructure.StatusPages;
 internal sealed class StatusPageStore(PingWatchDbContext db) : IStatusPageStore
 {
     private const string SlugIndex = "ix_status_pages_slug";
+    private const string CustomDomainIndex = "ix_status_pages_custom_domain";
 
     public async Task<IReadOnlyList<StatusPage>> ListAsync(CancellationToken cancellationToken) =>
         // Version 7 ids sort by creation time.
@@ -65,12 +66,12 @@ internal sealed class StatusPageStore(PingWatchDbContext db) : IStatusPageStore
     public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
         await db.StatusPages.Where(p => p.Id == id).ExecuteDeleteAsync(cancellationToken) > 0;
 
-    public async Task<bool> TrySaveAsync(CancellationToken cancellationToken)
+    public async Task<string?> TrySaveAsync(CancellationToken cancellationToken)
     {
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return true;
+            return null;
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
         {
@@ -78,7 +79,15 @@ internal sealed class StatusPageStore(PingWatchDbContext db) : IStatusPageStore
             ConstraintName: SlugIndex,
         })
         {
-            return false;
+            return nameof(StatusPage.Slug);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: CustomDomainIndex,
+        })
+        {
+            return nameof(StatusPage.CustomDomain);
         }
     }
 }

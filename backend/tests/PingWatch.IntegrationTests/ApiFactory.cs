@@ -87,6 +87,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("App:BaseUrl", AppBaseUrl);
         // Keeps test keys out of the developer's profile.
         builder.UseSetting("DataProtection:KeysPath", _keys.FullName);
+        // No bot unless a test sets one: the developer's own user secrets may name a real one.
+        builder.UseSetting("Telegram:BotToken", "");
+        builder.UseSetting("Telegram:BotUsername", "");
 
         builder.UseSetting("Paddle:Environment", "sandbox");
         builder.UseSetting("Paddle:ApiKey", FakePaddle.ApiKey);

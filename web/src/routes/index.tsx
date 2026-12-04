@@ -15,7 +15,11 @@ import { IncidentsPage } from "@/features/incidents/incidents-page";
 import { LandingPage } from "@/features/marketing/landing-page";
 import { DashboardPage } from "@/features/monitors/dashboard-page";
 import { MonitorFormPage } from "@/features/monitors/monitor-form-page";
-import { PublicStatusPage } from "@/features/status-pages/public-status-page";
+import {
+  HostStatusPage,
+  PublicStatusPage,
+} from "@/features/status-pages/public-status-page";
+import { customDomainHost } from "@/lib/custom-domain";
 import { StatusPageFormPage } from "@/features/status-pages/status-page-form-page";
 import { StatusPagesPage } from "@/features/status-pages/status-pages-page";
 import { RequireAuth } from "./require-auth";
@@ -46,7 +50,15 @@ const manual = (name: "HelpPage" | "PublicHelpPage") => ({
 });
 
 export const router = createBrowserRouter([
-  { path: "/", element: <LandingPage /> },
+  {
+    path: "/",
+    // On a customer's own domain, the front page is their status page.
+    element: customDomainHost ? (
+      <HostStatusPage host={customDomainHost} />
+    ) : (
+      <LandingPage />
+    ),
+  },
   { path: "/help", ...manual("PublicHelpPage") },
   { path: "/privacy", ...policy("PrivacyPage") },
   { path: "/terms", ...policy("TermsPage") },

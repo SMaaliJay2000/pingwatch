@@ -76,6 +76,8 @@ export type Usage = {
   minIntervalSec: number;
   retentionDays: number;
   alertChannels: string[];
+  /** The plan includes a status page domain of the customer's own. */
+  customDomain: boolean;
   /** The bot's @name when Telegram is set up on the server, so it can be offered. */
   telegramBot: string | null;
 };
@@ -155,6 +157,8 @@ export type StatusPage = {
   isPublic: boolean;
   /** In the order the page shows them. */
   monitors: StatusPageMonitor[];
+  /** A name of the customer's own that shows this page, once its DNS leads here. */
+  customDomain: string | null;
 };
 
 export type OverallStatus =

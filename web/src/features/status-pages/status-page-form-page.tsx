@@ -43,6 +43,7 @@ export function StatusPageFormPage() {
         page={page.data}
         monitors={monitors.data}
         atLimit={atLimit}
+        canUseDomain={usage.data.customDomain}
       />
     </>
   );

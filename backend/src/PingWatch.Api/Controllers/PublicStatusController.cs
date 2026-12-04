@@ -20,4 +20,16 @@ public sealed class PublicStatusController(PublicStatusService status) : Control
         var page = await status.GetAsync(slug, cancellationToken);
         return page is null ? NotFound() : page;
     }
+
+    /// <summary>
+    /// The page at a customer's own domain. Unknown, unpublished and downgraded all look the same.
+    /// </summary>
+    [HttpGet("host/{domain}")]
+    [OutputCache(PolicyName = CachePolicy)]
+    public async Task<ActionResult<PublicStatusResponse>> GetByDomain(
+        string domain, CancellationToken cancellationToken)
+    {
+        var page = await status.GetByDomainAsync(domain, cancellationToken);
+        return page is null ? NotFound() : page;
+    }
 }
