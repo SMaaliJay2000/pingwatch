@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import type { Channel, Usage } from "@/lib/types";
 import { problemWith, typeIcons, typeNames } from "./channel-info";
+import { TelegramConnect } from "./telegram-connect";
 import { TestOutcome, type TestResult } from "./test-outcome";
 
 export function ChannelCard({
@@ -44,8 +45,9 @@ export function ChannelCard({
     onSuccess: () => queryClient.invalidateQueries(),
   });
 
-  const destination = channel.email ?? channel.url ?? "";
+  const destination = channel.email ?? channel.url ?? channel.chatName ?? "";
   const unconfirmed = channel.type === "email" && !channel.isVerified;
+  const connecting = channel.type === "telegram" && !channel.isVerified;
   const problem = problemWith(channel, usage);
   const remindersId = `reminders-${channel.id}`;
   const TypeIcon = typeIcons[channel.type];
@@ -66,6 +68,11 @@ export function ChannelCard({
               {unconfirmed && (
                 <Badge variant="outline">Waiting for confirmation</Badge>
               )}
+              {connecting && (
+                <Badge variant="outline">
+                  {channel.telegramLink ? "Waiting for Start" : "Not connected"}
+                </Badge>
+              )}
               {channel.hasSecret && <Badge variant="outline">Signed</Badge>}
             </p>
             <p className="text-sm break-all text-muted-foreground">
@@ -77,7 +84,7 @@ export function ChannelCard({
             <Button
               variant="outline"
               size="sm"
-              disabled={test.isPending}
+              disabled={test.isPending || connecting}
               onClick={() => test.mutate()}
             >
               <SendIcon />
@@ -95,6 +102,8 @@ export function ChannelCard({
             />
           </div>
         </div>
+
+        {channel.type === "telegram" && <TelegramConnect channel={channel} />}
 
         <div className="flex items-center gap-2 border-t pt-3">
           <Checkbox

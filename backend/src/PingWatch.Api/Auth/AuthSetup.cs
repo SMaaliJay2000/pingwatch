@@ -25,6 +25,9 @@ public static class RateLimitPolicies
 
     /// <summary>Per account: for requests that call the billing provider.</summary>
     public const string Billing = "billing";
+
+    /// <summary>Per heartbeat address.</summary>
+    public const string Heartbeat = "heartbeat";
 }
 
 public static class AuthSetup
@@ -94,6 +97,16 @@ public static class AuthSetup
                 "password:" + (context.User.FindFirst(PingWatchClaims.AccountId)?.Value ?? "anonymous"), 5));
             options.AddPolicy(RateLimitPolicies.Billing, context => PerMinute(
                 "billing:" + (context.User.FindFirst(PingWatchClaims.AccountId)?.Value ?? "anonymous"), 20));
+            options.AddPolicy(RateLimitPolicies.Heartbeat, context => PerMinute(
+                "heartbeat:" + context.Request.RouteValues["token"], 10));
+
+            // The limit above is per address, so made-up addresses would never reach it. This one
+            // also stops one sender from keeping the database busy with them. It is set high
+            // enough for many jobs behind one network address.
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
+                context => context.Request.Path.StartsWithSegments("/hb")
+                    ? PerIpPerMinute(context, 600)
+                    : RateLimitPartition.GetNoLimiter(string.Empty));
         });
 
         return services;

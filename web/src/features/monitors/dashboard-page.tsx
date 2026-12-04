@@ -26,6 +26,7 @@ import {
 import { formatMs, formatUptime } from "@/lib/format";
 import type { Monitor, MonitorStatus } from "@/lib/types";
 import { Onboarding } from "./onboarding";
+import { monitorTarget } from "./monitor-target";
 import { useMonitors } from "./queries";
 import { Sparkline } from "./sparkline";
 import { StatusBadge } from "./status-badge";
@@ -38,6 +39,8 @@ const filters: { value: MonitorStatus; label: string }[] = [
 ];
 
 function lastResponse(monitor: Monitor) {
+  // A heartbeat has no response times, which must not read as failures.
+  if (monitor.type === "heartbeat") return "—";
   const last = monitor.recentResponseMs.at(-1);
   return last === null ? "Failed" : formatMs(last ?? null);
 }
@@ -80,11 +83,7 @@ function Summary({ monitors }: { monitors: Monitor[] }) {
 
 function Loading() {
   return (
-    <div
-      role="status"
-      aria-label="Loading monitors"
-      className="grid gap-6"
-    >
+    <div role="status" aria-label="Loading monitors" className="grid gap-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
           <Skeleton key={index} className="h-24 rounded-xl" />
@@ -211,7 +210,7 @@ function MonitorTable({ monitors }: { monitors: Monitor[] }) {
                   {monitor.name}
                 </Link>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {monitor.url ?? `${monitor.host}:${monitor.port}`}
+                  {monitorTarget(monitor)}
                 </span>
               </TableCell>
               <TableCell className="text-right tabular-nums">
@@ -221,7 +220,11 @@ function MonitorTable({ monitors }: { monitors: Monitor[] }) {
                 {lastResponse(monitor)}
               </TableCell>
               <TableCell className="hidden md:table-cell">
-                <Sparkline values={monitor.recentResponseMs} />
+                {monitor.type === "heartbeat" ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <Sparkline values={monitor.recentResponseMs} />
+                )}
               </TableCell>
             </TableRow>
           ))}

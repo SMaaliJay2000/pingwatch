@@ -25,9 +25,16 @@ type Props = {
   monitors: Monitor[];
   /** The plan has no room for another page. The page above says why. */
   atLimit?: boolean;
+  /** The plan includes a domain of the customer's own. */
+  canUseDomain: boolean;
 };
 
-export function StatusPageForm({ page, monitors, atLimit }: Props) {
+export function StatusPageForm({
+  page,
+  monitors,
+  atLimit,
+  canUseDomain,
+}: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const form = useForm({
@@ -71,7 +78,11 @@ export function StatusPageForm({ page, monitors, atLimit }: Props) {
         <CardContent className="grid content-start gap-5">
           <FormField label="Title" error={errors.title?.message}>
             {(control) => (
-              <Input {...control} placeholder="Acme" {...form.register("title")} />
+              <Input
+                {...control}
+                placeholder="Acme"
+                {...form.register("title")}
+              />
             )}
           </FormField>
 
@@ -129,6 +140,52 @@ export function StatusPageForm({ page, monitors, atLimit }: Props) {
           >
             {(control) => (
               <Input {...control} type="url" {...form.register("logoUrl")} />
+            )}
+          </FormField>
+
+          <FormField
+            label="Your own domain (optional)"
+            error={errors.customDomain?.message}
+            hint={
+              canUseDomain ? (
+                <>
+                  At your DNS provider, add a CNAME record for this name that
+                  points to <code>{window.location.hostname}</code>, then save.
+                  Use a name such as status.example.com, not a bare domain. The
+                  secure connection is set up the first time someone visits.
+                  {page?.customDomain && page.isPublic && (
+                    <>
+                      {" "}
+                      This page is at{" "}
+                      <a
+                        className="underline"
+                        href={`https://${page.customDomain}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        https://{page.customDomain}
+                      </a>
+                      .
+                    </>
+                  )}
+                </>
+              ) : page?.customDomain ? (
+                "Your plan no longer includes your own domain, so visitors aren't served at it. You can take it off."
+              ) : (
+                "Your own domain is part of the Pro plan."
+              )
+            }
+          >
+            {(control) => (
+              <Input
+                {...control}
+                placeholder="status.example.com"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                disabled={!canUseDomain && !page?.customDomain}
+                {...form.register("customDomain")}
+              />
             )}
           </FormField>
 

@@ -28,7 +28,7 @@ public static class Plans
         RetentionDays: 7,
         MaxStatusPages: 1,
         AllowsCustomDomain: false,
-        AllowedChannels: new[] { AlertChannelType.Email }.ToFrozenSet());
+        AllowedChannels: new[] { AlertChannelType.Email, AlertChannelType.Telegram }.ToFrozenSet());
 
     public static PlanLimits Starter { get; } = new(
         MaxMonitors: 25,
@@ -42,6 +42,7 @@ public static class Plans
             AlertChannelType.Webhook,
             AlertChannelType.Slack,
             AlertChannelType.Discord,
+            AlertChannelType.Telegram,
         }.ToFrozenSet());
 
     public static PlanLimits Pro { get; } = new(

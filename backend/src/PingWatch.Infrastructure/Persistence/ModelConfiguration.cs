@@ -74,7 +74,11 @@ internal static class ModelConfiguration
             e.Property(x => x.Host).HasMaxLength(253);
             e.Property(x => x.ExpectedStatus).HasMaxLength(50);
             e.Property(x => x.Keyword).HasMaxLength(500);
+            e.Property(x => x.HeartbeatToken).HasMaxLength(HeartbeatRules.TokenLength);
+            e.Property(x => x.ScheduleTimeZone).HasMaxLength(TimeZones.MaxLength);
             e.HasIndex(x => x.NextCheckAt);
+            // A ping is matched to its monitor by the token alone. Other types have none.
+            e.HasIndex(x => x.HeartbeatToken).IsUnique();
             OwnedByAccount(e, x => x.AccountId);
         });
 

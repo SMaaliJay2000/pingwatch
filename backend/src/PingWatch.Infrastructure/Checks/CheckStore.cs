@@ -21,6 +21,45 @@ internal sealed class CheckStore(PingWatchDbContext db, IOptions<CheckLimitOptio
 
         var hostBudget = limits.Value.PerHostPerMinute * CapHeadroom;
 
+        // Missed heartbeats first. Nothing is fetched to check one, so no host cap applies. A job that
+        // runs every so often is due only after a first ping, since before that there is no deadline
+        // to miss. One that runs at set times has a deadline from the start.
+        var missed = await db.Monitors
+            .FromSql($$"""
+                WITH due AS (
+                    SELECT m.id,
+                           GREATEST(
+                               m.interval_sec,
+                               CASE a.plan
+                                   WHEN 'pro' THEN {{proMinimum}}
+                                   WHEN 'starter' THEN {{starterMinimum}}
+                                   ELSE {{freeMinimum}}
+                               END) AS every_sec
+                    FROM monitors AS m
+                    JOIN accounts AS a ON a.id = m.account_id
+                    WHERE m.type = 'heartbeat' AND (m.last_ping_at IS NOT NULL OR m.schedule_minutes IS NOT NULL)
+                      AND m.next_check_at <= {{now}} AND m.status <> 'paused'
+                    ORDER BY m.next_check_at
+                    LIMIT {{limit}}
+                    FOR UPDATE OF m SKIP LOCKED
+                )
+                UPDATE monitors AS m
+                SET next_check_at = {{now}} + make_interval(secs => due.every_sec::double precision)
+                FROM due
+                WHERE m.id = due.id
+                RETURNING m.*
+                """)
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var room = limit - missed.Count;
+        if (room <= 0)
+        {
+            return [.. missed.Select(CheckJob.From)];
+        }
+
+
         // One statement: lock the due rows, skipping ones another worker holds, and reschedule them.
         // "OF m" leaves accounts unlocked. The plan's minimum interval still applies after a downgrade.
         // When the monitors of one host ask for more checks than the per-host cap allows, the budget
@@ -83,7 +122,7 @@ internal sealed class CheckStore(PingWatchDbContext db, IOptions<CheckLimitOptio
                     JOIN active ON active.id = m.id
                     WHERE m.next_check_at <= {{now}} AND m.status <> 'paused'
                     ORDER BY m.next_check_at
-                    LIMIT {{limit}}
+                    LIMIT {{room}}
                     FOR UPDATE OF m SKIP LOCKED
                 )
                 UPDATE monitors AS m
@@ -104,8 +143,14 @@ internal sealed class CheckStore(PingWatchDbContext db, IOptions<CheckLimitOptio
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        return [.. monitors.Select(CheckJob.From)];
+        return [.. missed.Concat(monitors).Select(CheckJob.From)];
     }
+
+    public Task<Guid?> FindHeartbeatIdAsync(string token, CancellationToken cancellationToken) =>
+        db.Monitors.IgnoreQueryFilters()
+            .Where(m => m.HeartbeatToken == token && m.Type == MonitorType.Heartbeat)
+            .Select(m => (Guid?)m.Id)
+            .SingleOrDefaultAsync(cancellationToken);
 
     public Task DeferAsync(Guid monitorId, DateTimeOffset until, CancellationToken cancellationToken) =>
         db.Monitors.IgnoreQueryFilters()

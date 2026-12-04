@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
 const policies = [
+  { to: "/help", label: "User manual" },
   { to: "/privacy", label: "Privacy" },
   { to: "/terms", label: "Terms" },
   { to: "/refunds", label: "Refunds" },
@@ -35,7 +36,7 @@ export function MarketingLayout({ children }: { children: ReactNode }) {
 
       <footer className="flex flex-wrap items-center justify-between gap-4 border-t px-4 py-6 text-sm text-muted-foreground sm:px-8">
         <Logo className="text-foreground" />
-        <nav aria-label="Policies" className="flex flex-wrap gap-5">
+        <nav aria-label="Footer" className="flex flex-wrap gap-5">
           {policies.map((policy) => (
             <Link
               key={policy.to}

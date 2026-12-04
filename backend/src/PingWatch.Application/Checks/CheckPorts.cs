@@ -11,6 +11,9 @@ public interface ICheckStore
     /// </summary>
     Task<IReadOnlyList<CheckJob>> ClaimDueAsync(int limit, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The heartbeat monitor with this token, in any account.</summary>
+    Task<Guid?> FindHeartbeatIdAsync(string token, CancellationToken cancellationToken);
+    
     /// <summary>Sets when a monitor that couldn't be checked is tried again. Paused ones are left alone.</summary>
     Task DeferAsync(Guid monitorId, DateTimeOffset until, CancellationToken cancellationToken);
 

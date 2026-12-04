@@ -13,3 +13,7 @@ RUN VITE_PADDLE_CLIENT_TOKEN="$VITE_PADDLE_CLIENT_TOKEN" npm run build
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+
+# The same page with a mark that tells the app it is on a customer's own domain, where it shows that
+# domain's status page. The Caddyfile serves it there. grep stops the build if the mark didn't land.
+RUN sed 's|</head>|<meta name="pingwatch-custom-domain" content="1"></head>|' /srv/index.html > /srv/custom.html && grep -q pingwatch-custom-domain /srv/custom.html

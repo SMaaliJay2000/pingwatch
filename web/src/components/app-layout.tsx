@@ -5,6 +5,7 @@ import {
   CreditCardIcon,
   GlobeIcon,
   LayoutDashboardIcon,
+  LifeBuoyIcon,
   LogOutIcon,
   SettingsIcon,
   SparklesIcon,
@@ -57,6 +58,7 @@ const sections = [
     pages: [
       { to: "/app/billing", label: "Billing", icon: CreditCardIcon },
       { to: "/app/settings", label: "Settings", icon: SettingsIcon },
+      { to: "/app/help", label: "User manual", icon: LifeBuoyIcon },
     ],
   },
 ];

@@ -29,11 +29,27 @@ public static class CheckEngineRegistration
         services.AddTransient<ICheckRunner, KeywordCheckRunner>();
         services.AddTransient<ICheckRunner, TcpCheckRunner>();
         services.AddTransient<ICheckRunner, SslCheckRunner>();
+        services.AddTransient<ICheckRunner, HeartbeatCheckRunner>();
 
-        services.AddScoped<ICheckStore, CheckStore>();
+        services.AddCheckRecording();
         services.AddScoped<IRollupStore, RollupStore>();
-        // Check results queue their alerts through this.
+
+        return services;
+    }
+
+    /// <summary>
+    /// What it takes to record a result and queue its alerts: for the worker's checks,
+    /// and for the heartbeat pings the API receives.
+    /// </summary>
+    public static IServiceCollection AddCheckRecording(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<CheckLimitOptions>();
+        services.TryAddSingleton<IDomainEventPublisher, LoggingEventPublisher>();
+        services.AddScoped<ICheckStore, CheckStore>();
         services.AddScoped<IAlertStore, AlertStore>();
+        services.AddScoped<AlertPlanner>();
+        services.AddScoped<CheckResultProcessor>();
 
         return services;
     }

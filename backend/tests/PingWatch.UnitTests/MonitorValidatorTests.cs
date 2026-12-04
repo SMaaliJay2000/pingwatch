@@ -110,11 +110,10 @@ public class MonitorValidatorTests
     }
 
     [Fact]
-    public void Name_and_type_are_required_and_heartbeat_is_not_available()
+    public void Name_and_a_known_type_are_required()
     {
         InvalidFields(Http with { Name = " " }).Should().Equal("Name");
         InvalidFields(Http with { Type = null }).Should().Equal("Type");
-        InvalidFields(Http with { Type = MonitorType.Heartbeat }).Should().Equal("Type");
         InvalidFields(Http with { Type = (MonitorType)99 }).Should().Equal("Type");
     }
 

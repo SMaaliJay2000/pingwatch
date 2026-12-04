@@ -2,6 +2,7 @@ import {
   HashIcon,
   MailIcon,
   MessageCircleIcon,
+  SendHorizontalIcon,
   UsersIcon,
   WebhookIcon,
   type LucideIcon,
@@ -14,6 +15,7 @@ export const typeIcons: Record<ChannelType, LucideIcon> = {
   slack: HashIcon,
   discord: MessageCircleIcon,
   teams: UsersIcon,
+  telegram: SendHorizontalIcon,
 };
 
 export const typeNames: Record<ChannelType, string> = {
@@ -22,6 +24,7 @@ export const typeNames: Record<ChannelType, string> = {
   slack: "Slack",
   discord: "Discord",
   teams: "Microsoft Teams",
+  telegram: "Telegram",
 };
 
 /** Which plans to name beside a type the current plan lacks. */
@@ -34,5 +37,7 @@ export function problemWith(channel: Channel, usage: Usage) {
     return "Not in your plan, so it gets no alerts.";
   if (channel.type === "email" && !channel.isVerified)
     return "Not confirmed yet, so it gets no alerts.";
+  if (channel.type === "telegram" && !channel.isVerified)
+    return "Not connected to a chat yet, so it gets no alerts.";
   return null;
 }

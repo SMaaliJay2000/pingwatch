@@ -65,7 +65,7 @@ public class AccountTests(ApiFactory factory)
         usage.GetProperty("retentionDays").GetInt32().Should().Be(7);
         usage.GetProperty("customDomain").GetBoolean().Should().BeFalse();
         usage.GetProperty("alertChannels").EnumerateArray().Select(c => c.GetString())
-            .Should().Equal("email");
+            .Should().Equal("email", "telegram");
 
         (int Used, int Limit) Quota(string name)
         {

@@ -1,6 +1,14 @@
-# SITE_ADDRESS is a domain name, such as status.example.com, for which Caddy gets and
-# renews a certificate by itself. For a local run it can be http://localhost:8088.
-{$SITE_ADDRESS} {
+# Settings for the whole server. Customers' own domains get their HTTPS certificate the first time
+# someone visits, but only after the API says the name is one it serves. Without that check,
+# anyone could make this server ask for certificates for any name.
+{
+	on_demand_tls {
+		ask http://api:8080/internal/custom-domain
+	}
+}
+
+# Shared by the app's own address and customers' domains.
+(common) {
 	encode zstd gzip
 
 	header {
@@ -13,8 +21,16 @@
 		Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
+}
 
-	@api path /api/* /health/live /health/ready
+# SITE_ADDRESS is a domain name, such as status.example.com, for which Caddy gets and
+# renews a certificate by itself. For a local run it can be http://localhost:8088.
+{$SITE_ADDRESS} {
+	import common
+
+	# /hb/ is where heartbeat monitors' jobs call. Without it here they would get the app's page,
+	# with a success status, and nothing would be recorded.
+	@api path /api/* /hb/* /health/live /health/ready
 	handle @api {
 		reverse_proxy api:8080
 	}
@@ -40,5 +56,45 @@
 		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
+	}
+}
+
+# Any other name that reaches this server is a customer's own status page domain. Only names the
+# API answers for get a certificate, and nothing here but the status page is served: not the
+# sign-in, not the app, and no API but the one that reads a public page.
+https:// {
+	import common
+
+	tls {
+		on_demand
+	}
+
+	handle /api/v1/public/status/host/* {
+		reverse_proxy api:8080
+	}
+
+	handle /assets/* {
+		root * /srv
+		@present file
+		header @present Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle /favicon.svg {
+		root * /srv
+		file_server
+	}
+
+	# custom.html is the app's page, marked so that it shows this domain's status page. See the Dockerfile.
+	handle / {
+		root * /srv
+		header Cache-Control "no-cache"
+		rewrite * /custom.html
+		file_server
+	}
+
+	# Every other address leads back to the page.
+	handle {
+		redir / 302
 	}
 }

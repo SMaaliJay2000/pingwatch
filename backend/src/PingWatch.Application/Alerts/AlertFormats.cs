@@ -60,6 +60,25 @@ public static class AlertText
         return lines;
     }
 
+    /// <summary>What a monitor watches, in a few words.</summary>
+    public static string Target(UptimeMonitor monitor) => monitor switch
+    {
+        // Never its address: anyone who can read the alert could then ping it.
+        { Type: MonitorType.Heartbeat, RunsAtSetTimes: true } => "Heartbeat, expected " + HeartbeatSchedule.Describe(
+            monitor.ScheduleTimeZone!, monitor.ScheduleDays ?? HeartbeatSchedule.EveryDay, monitor.ScheduleMinutes!),
+        { Type: MonitorType.Heartbeat } => $"Heartbeat, expected every {Period(monitor.IntervalSec)}",
+        _ => monitor.Url ?? $"{monitor.Host}:{monitor.Port}",
+    };
+
+    // The largest unit that divides it exactly.
+    private static string Period(int seconds) => seconds switch
+    {
+        _ when seconds % 86_400 == 0 => Count(seconds / 86_400, "day"),
+        _ when seconds % 3_600 == 0 => Count(seconds / 3_600, "hour"),
+        _ when seconds % 60 == 0 => Count(seconds / 60, "minute"),
+        _ => Count(seconds, "second"),
+    };
+
     public static string Duration(int seconds)
     {
         var span = TimeSpan.FromSeconds(Math.Max(0, seconds));
@@ -217,6 +236,6 @@ public static class ChatPayload
     private static object TeamsLine(object run, string spacing = "Default") =>
         new { type = "RichTextBlock", spacing, inlines = new[] { run } };
 
-    private static string Text(AlertMessage message) =>
+    public static string Text(AlertMessage message) =>
         $"{AlertText.Title(message)}\n{AlertText.Details(message)}";
 }

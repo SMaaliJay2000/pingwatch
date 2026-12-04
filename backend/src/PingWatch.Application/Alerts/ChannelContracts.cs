@@ -23,7 +23,11 @@ public sealed record ChannelResponse(
     string? Url,
     bool HasSecret,
     bool IsVerified,
-    bool SendReminders);
+    bool SendReminders,
+    // Telegram: the chat that was linked, and while a link is open, where to press Start.
+    string? ChatName = null,
+    string? TelegramLink = null,
+    string? TelegramGroupLink = null);
 
 public sealed record ChannelTestResponse(bool Success, string? Error);
 
@@ -40,7 +44,7 @@ public sealed class ChannelValidator : AbstractValidator<ChannelRequest>
             .Cascade(CascadeMode.Stop)
             .NotNull()
             .IsInEnum()
-            .Must(type => type is not (AlertChannelType.Telegram or AlertChannelType.Sms))
+            .Must(type => type is not AlertChannelType.Sms)
             .WithMessage("This channel type is not available yet.");
 
         When(x => x.Type is AlertChannelType.Email, () =>

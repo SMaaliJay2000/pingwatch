@@ -32,6 +32,8 @@ public static class LoggingSetup
                     // A "Serilog" section in the settings can change any of the above.
                     .ReadFrom.Configuration(builder.Configuration)
                     .Enrich.FromLogContext()
+                    // After the context, which is where the request's path comes from.
+                    .Enrich.With<HideHeartbeatTokens>()
                     .Enrich.WithProperty("Application", application);
 
                 if (builder.Environment.IsDevelopment())

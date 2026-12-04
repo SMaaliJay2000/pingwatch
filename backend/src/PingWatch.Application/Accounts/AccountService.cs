@@ -1,4 +1,5 @@
 using PingWatch.Domain;
+using PingWatch.Application.Alerts; 
 
 namespace PingWatch.Application.Accounts;
 
@@ -16,7 +17,8 @@ public sealed record UsageResponse(
     int MinIntervalSec,
     int RetentionDays,
     bool CustomDomain,
-    IReadOnlyList<AlertChannelType> AlertChannels);
+    IReadOnlyList<AlertChannelType> AlertChannels,
+    string? TelegramBot = null);
 
 /// <summary>Reads for the current tenant only.</summary>
 public interface IAccountReader
@@ -28,7 +30,7 @@ public interface IAccountReader
     Task<int> CountStatusPagesAsync(CancellationToken cancellationToken);
 }
 
-public sealed class AccountService(IAccountReader reader)
+public sealed class AccountService(IAccountReader reader, TelegramOptions telegram)
 {
     public async Task<AccountResponse?> GetAsync(CancellationToken cancellationToken)
     {
@@ -58,6 +60,7 @@ public sealed class AccountService(IAccountReader reader)
             limits.MinIntervalSec,
             limits.RetentionDays,
             limits.AllowsCustomDomain,
-            [.. limits.AllowedChannels.Order()]);
+            [.. limits.AllowedChannels.Order()],
+            telegram.IsConfigured ? telegram.BotUsername : null);
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PingWatch.Application.Alerts;
 using PingWatch.Infrastructure.Checks;
 using System.Security.Cryptography.X509Certificates;
@@ -66,6 +67,9 @@ public static class AlertingRegistration
     {
         services.AddSsrfGuard();
 
+        // The worker links Telegram chats to channels. The API registers it too, with the account services.
+        services.TryAddScoped<IChannelStore, ChannelStore>();  
+
         services
             .AddHttpClient(AlertHttp.ClientName, client => client.Timeout = AlertHttp.Timeout)
             .ConfigurePrimaryHttpMessageHandler(
@@ -73,11 +77,25 @@ public static class AlertingRegistration
             // Webhook URLs are secrets, so they must not reach the logs.
             .RemoveAllLoggers();
 
+        // Waits on Telegram for people to press Start, which takes longer than a send.
+        services
+            .AddHttpClient(TelegramApi.PollClientName, client => client.Timeout = TelegramApi.PollTimeout)
+            .ConfigurePrimaryHttpMessageHandler(
+                provider => AlertHttp.CreateHandler(provider.GetRequiredService<SsrfGuard>()))
+            // The bot's token is in every address.
+            .RemoveAllLoggers();
+
+        services.AddSingleton(provider =>
+            provider.GetService<IConfiguration>()?.GetSection(TelegramOptions.Section).Get<TelegramOptions>()
+            ?? new TelegramOptions());
+        services.AddTransient<ITelegramApi, TelegramApi>();
+
         services.AddTransient<IAlertSender, EmailAlertSender>();
         services.AddTransient<IAlertSender, WebhookAlertSender>();
         services.AddTransient<IAlertSender, SlackAlertSender>();
         services.AddTransient<IAlertSender, DiscordAlertSender>();
-        services.AddTransient<IAlertSender, TeamsAlertSender>();        
+        services.AddTransient<IAlertSender, TeamsAlertSender>();
+        services.AddTransient<IAlertSender, TelegramAlertSender>();
 
         return services;
     }

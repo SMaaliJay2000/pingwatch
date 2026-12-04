@@ -46,7 +46,8 @@ export function ChannelPicker({
             />
             <div className="grid gap-1">
               <Label htmlFor={id} className="break-all">
-                {typeNames[channel.type]}: {channel.email ?? channel.url}
+                {typeNames[channel.type]}:{" "}
+                {channel.email ?? channel.url ?? channel.chatName}
               </Label>
               {problem && (
                 <p className="text-xs text-muted-foreground">{problem}</p>

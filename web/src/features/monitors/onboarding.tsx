@@ -90,7 +90,7 @@ export function Onboarding() {
           </Button>
         </form>
         <p className="text-sm text-muted-foreground">
-          Need a port, keyword or certificate check?{" "}
+          Need to watch a port, keyword, certificate or cron job?{" "}
           <Link className="underline" to="/app/monitors/new">
             Set one up in full
           </Link>

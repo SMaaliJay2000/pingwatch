@@ -78,7 +78,7 @@ public sealed class AlertDeliveryProcessor(
         && context.Monitor.Status != MonitorStatus.Paused
         // Covers a downgrade.
         && Plans.For(context.Plan).AllowsChannel(context.Channel.Type)
-        && (context.Channel.Type != AlertChannelType.Email || context.Channel.IsVerified)
+        && context.Channel.CanDeliver
         && (delivery.Kind != DeliveryKind.Reminder
             || (context.Channel.SendReminders && context.Incident is { ResolvedAt: null }));
 
@@ -95,7 +95,7 @@ public sealed class AlertDeliveryProcessor(
                 DeliveryKind.SslWarning => AlertEvent.SslExpiring,
                 _ => throw new ArgumentOutOfRangeException(nameof(delivery), delivery.Kind, null),
             },
-            new AlertMonitor(monitor.Id, monitor.Name, monitor.Url ?? $"{monitor.Host}:{monitor.Port}"),
+            new AlertMonitor(monitor.Id, monitor.Name, AlertText.Target(monitor)),
             time.GetUtcNow(),
             $"{links.AppBaseUrl.TrimEnd('/')}/app/monitors/{monitor.Id}",
             context.Incident is { } incident

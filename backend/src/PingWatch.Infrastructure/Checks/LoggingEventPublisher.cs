@@ -1,7 +1,8 @@
+using Microsoft.Extensions.Logging;
 using PingWatch.Application.Checks;
 using PingWatch.Domain;
 
-namespace PingWatch.Worker;
+namespace PingWatch.Infrastructure.Checks;
 
 // Alerts don't come from here: they are queued in the transaction that records the change.
 // This only logs what happened, after the commit.

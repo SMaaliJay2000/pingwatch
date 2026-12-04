@@ -26,7 +26,7 @@ const urlRules = {
 
 export const channelSchema = z
   .object({
-    type: z.enum(["email", "webhook", "slack", "discord", "teams"]),
+    type: z.enum(["email", "webhook", "slack", "discord", "teams", "telegram"]),
     email: z.string(),
     url: z.string(),
     secret: z.string(),
@@ -41,6 +41,9 @@ export const channelSchema = z
         fail("email", "Enter one email address.");
       return;
     }
+
+    // Nothing to enter: the chat is linked afterwards, in Telegram.
+    if (values.type === "telegram") return;
 
     const url = values.url.trim();
     const rule = urlRules[values.type];
@@ -67,6 +70,8 @@ export function toChannelRequest(values: ChannelFormValues) {
 
   if (type === "email")
     return { type, sendReminders, email: values.email.trim() };
+
+  if (type === "telegram") return { type, sendReminders };
 
   return {
     type,

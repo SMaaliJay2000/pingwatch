@@ -11,7 +11,7 @@ const isPort = (text: string) =>
 // The API checks everything again, including the plan's limits.
 export const monitorSchema = z
   .object({
-    type: z.enum(["http", "keyword", "tcp", "ssl"]),
+    type: z.enum(["http", "keyword", "tcp", "ssl", "heartbeat"]),
     name: z.string(),
     url: z.string(),
     method: z.enum(["get", "head", "post"]),
@@ -21,6 +21,12 @@ export const monitorSchema = z
     host: z.string(),
     port: z.string(),
     intervalSec: z.string(),
+    graceSec: z.string(),
+    // A heartbeat runs every so often, or at set times on set days, in a zone.
+    schedule: z.enum(["every", "times"]),
+    times: z.array(z.string()),
+    days: z.array(z.string()),
+    timeZone: z.string(),
     timeoutSec: z.string(),
     channelIds: z.array(z.string()),
   })
@@ -44,7 +50,7 @@ export const monitorSchema = z
           "Enter a full http or https URL, without a username or password.",
         );
       }
-    } else {
+    } else if (values.type !== "heartbeat") {
       const host = values.host.trim();
       if (!host || /[\s/]/.test(host))
         fail(
@@ -71,8 +77,22 @@ export const monitorSchema = z
         );
     }
 
+    if (values.type === "heartbeat" && values.schedule === "times") {
+      if (!values.times.every((time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time)))
+        fail("times", "Enter a time in every box.");
+      else if (new Set(values.times).size !== values.times.length)
+        fail("times", "Use each time once.");
+      if (values.days.length === 0) fail("days", "Choose at least one day.");
+      if (!values.timeZone) fail("timeZone", "Choose a time zone.");
+    }
+
     const timeout = values.timeoutSec.trim();
-    if (timeout !== "" && !(Number(timeout) >= 1 && Number(timeout) <= 30)) {
+
+    if (
+      values.type !== "heartbeat" &&
+      timeout !== "" &&
+      !(Number(timeout) >= 1 && Number(timeout) <= 30)
+    ) {
       fail("timeoutSec", "Enter 1 to 30 seconds.");
     }
   });
@@ -82,6 +102,7 @@ export type MonitorFormValues = z.infer<typeof monitorSchema>;
 export function toFormValues(
   monitor: Monitor | undefined,
   defaultChannelIds: string[],
+  defaultTimeZone: string,
 ): MonitorFormValues {
   return {
     type: monitor?.type ?? "http",
@@ -94,6 +115,12 @@ export function toFormValues(
     host: monitor?.host ?? "",
     port: monitor?.port?.toString() ?? "",
     intervalSec: monitor?.intervalSec.toString() ?? "",
+    graceSec: monitor?.graceSec?.toString() ?? "",
+    schedule: monitor?.scheduleTimes ? "times" : "every",
+    // Empty, so a job isn't watched for a time nobody chose.
+    times: monitor?.scheduleTimes ?? [""],
+    days: (monitor?.scheduleDays ?? [0, 1, 2, 3, 4, 5, 6]).map(String),
+    timeZone: monitor?.scheduleTimeZone ?? defaultTimeZone,
     timeoutSec: monitor ? String(monitor.timeoutMs / 1000) : "",
     channelIds: monitor?.channelIds ?? defaultChannelIds,
   };
@@ -106,9 +133,33 @@ export function toFormValues(
 export function toRequest(values: MonitorFormValues, includeChannels: boolean) {
   const optional = (text: string) => text.trim() || undefined;
 
-  return {
+  const common = {
     name: values.name.trim(),
     type: values.type,
+    channelIds: includeChannels ? values.channelIds : undefined,
+  };
+  const intervalSec = values.intervalSec
+    ? Number(values.intervalSec)
+    : undefined;
+
+  // Nothing is checked from our side, so there is no target and no timeout.
+  if (values.type === "heartbeat") {
+    const graceSec = values.graceSec ? Number(values.graceSec) : undefined;
+
+    return values.schedule === "times"
+      ? {
+          ...common,
+          graceSec,
+          scheduleTimes: values.times,
+          scheduleDays: values.days.map(Number),
+          scheduleTimeZone: values.timeZone,
+        }
+      : { ...common, graceSec, intervalSec };
+  }
+
+  return {
+    ...common,
+    intervalSec,
     ...(usesUrl(values.type)
       ? {
           url: values.url.trim(),
@@ -122,16 +173,19 @@ export function toRequest(values: MonitorFormValues, includeChannels: boolean) {
     ...(values.type === "keyword"
       ? { keyword: values.keyword, keywordMode: values.keywordMode }
       : {}),
-    intervalSec: values.intervalSec ? Number(values.intervalSec) : undefined,
     timeoutMs: values.timeoutSec.trim()
       ? Math.round(Number(values.timeoutSec) * 1000)
       : undefined,
-    channelIds: includeChannels ? values.channelIds : undefined,
   };
 }
 
 /** The API's field names that differ from the form's. */
+const renamedFields: Record<string, string> = {
+  timeoutMs: "timeoutSec",
+  scheduleTimes: "times",
+  scheduleDays: "days",
+  scheduleTimeZone: "timeZone",
+};
+
 export const formField = (apiField: string) =>
-  (apiField === "timeoutMs"
-    ? "timeoutSec"
-    : apiField) as keyof MonitorFormValues;
+  (renamedFields[apiField] ?? apiField) as keyof MonitorFormValues;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PingWatch.Application.StatusPages;
+using PingWatch.Domain;
 using PingWatch.Infrastructure.Persistence;
 
 namespace PingWatch.Infrastructure.StatusPages;
@@ -11,6 +12,18 @@ internal sealed class PublicStatusReader(PingWatchDbContext db) : IPublicStatusR
     public Task<PublishedPage?> FindAsync(string slug, CancellationToken cancellationToken) =>
         db.StatusPages.IgnoreQueryFilters()
             .Where(p => p.Slug == slug && p.IsPublic)
+            .Select(p => new PublishedPage(p.Id, p.AccountId, p.Title, p.LogoUrl))
+            .SingleOrDefaultAsync(cancellationToken);
+    
+    // The plans whose accounts may use a domain of their own.
+    private static readonly PlanTier[] PlansWithCustomDomain =
+        [.. Enum.GetValues<PlanTier>().Where(tier => Plans.For(tier).AllowsCustomDomain)];
+
+    public Task<PublishedPage?> FindByDomainAsync(string domain, CancellationToken cancellationToken) =>
+        // The plan is checked here, so a downgraded account's domain stops being served at once.
+        db.StatusPages.IgnoreQueryFilters()
+            .Where(p => p.CustomDomain == domain && p.IsPublic
+                && db.Accounts.Any(a => a.Id == p.AccountId && PlansWithCustomDomain.Contains(a.Plan)))
             .Select(p => new PublishedPage(p.Id, p.AccountId, p.Title, p.LogoUrl))
             .SingleOrDefaultAsync(cancellationToken);
 

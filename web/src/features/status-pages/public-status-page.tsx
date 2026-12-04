@@ -63,10 +63,35 @@ function useDocumentTitle(title: string) {
 /** The page anyone can visit. It never asks for, or uses, a login. */
 export function PublicStatusPage() {
   const { slug = "" } = useParams();
+
+  return (
+    <PublicStatusView
+      queryKey={["public-status", slug]}
+      path={`/public/status/${encodeURIComponent(slug)}`}
+    />
+  );
+}
+
+/** The same page, found by the customer's own domain it is shown at. */
+export function HostStatusPage({ host }: { host: string }) {
+  return (
+    <PublicStatusView
+      queryKey={["public-status-host", host]}
+      path={`/public/status/host/${encodeURIComponent(host)}`}
+    />
+  );
+}
+
+function PublicStatusView({
+  queryKey,
+  path,
+}: {
+  queryKey: string[];
+  path: string;
+}) {
   const status = useQuery({
-    queryKey: ["public-status", slug],
-    queryFn: () =>
-      publicGet<PublicStatus>(`/public/status/${encodeURIComponent(slug)}`),
+    queryKey,
+    queryFn: () => publicGet<PublicStatus>(path),
     refetchInterval: 60_000,
   });
   const missing =

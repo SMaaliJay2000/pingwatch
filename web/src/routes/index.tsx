@@ -15,7 +15,11 @@ import { IncidentsPage } from "@/features/incidents/incidents-page";
 import { LandingPage } from "@/features/marketing/landing-page";
 import { DashboardPage } from "@/features/monitors/dashboard-page";
 import { MonitorFormPage } from "@/features/monitors/monitor-form-page";
-import { PublicStatusPage } from "@/features/status-pages/public-status-page";
+import {
+  HostStatusPage,
+  PublicStatusPage,
+} from "@/features/status-pages/public-status-page";
+import { customDomainHost } from "@/lib/custom-domain";
 import { StatusPageFormPage } from "@/features/status-pages/status-page-form-page";
 import { StatusPagesPage } from "@/features/status-pages/status-pages-page";
 import { RequireAuth } from "./require-auth";
@@ -23,19 +27,39 @@ import { NotFoundPage } from "./simple-pages";
 import { SettingsPage } from "@/features/settings/settings-page";
 
 // Long text that few visitors open, so it's loaded on demand.
-const policy = (name: "PrivacyPage" | "TermsPage" | "RefundPage") => ({
-  lazy: async () => ({
-    Component: (await import("@/features/marketing/policy-pages"))[name],
-  }),
+const loading = {
   HydrateFallback: () => (
     <p role="status" className="p-6 text-muted-foreground">
       Loading…
     </p>
   ),
+};
+
+const policy = (name: "PrivacyPage" | "TermsPage" | "RefundPage") => ({
+  lazy: async () => ({
+    Component: (await import("@/features/marketing/policy-pages"))[name],
+  }),
+  ...loading,
+});
+
+const manual = (name: "HelpPage" | "PublicHelpPage") => ({
+  lazy: async () => ({
+    Component: (await import("@/features/help/help-page"))[name],
+  }),
+  ...loading,
 });
 
 export const router = createBrowserRouter([
-  { path: "/", element: <LandingPage /> },
+  {
+    path: "/",
+    // On a customer's own domain, the front page is their status page.
+    element: customDomainHost ? (
+      <HostStatusPage host={customDomainHost} />
+    ) : (
+      <LandingPage />
+    ),
+  },
+  { path: "/help", ...manual("PublicHelpPage") },
   { path: "/privacy", ...policy("PrivacyPage") },
   { path: "/terms", ...policy("TermsPage") },
   { path: "/refunds", ...policy("RefundPage") },
@@ -81,6 +105,7 @@ export const router = createBrowserRouter([
           { path: "status-pages/:id/edit", element: <StatusPageFormPage /> },
           { path: "billing", element: <BillingPage /> },
           { path: "settings", element: <SettingsPage /> },
+          { path: "help", ...manual("HelpPage") },
         ],
       },
     ],

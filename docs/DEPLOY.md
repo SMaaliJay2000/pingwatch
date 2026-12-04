@@ -181,6 +181,10 @@ Rehearse a restore from time to time. A backup that has never been restored is o
 - [ ] Add a keyword monitor for a word that isn't on the page. It turns **Down** and the email arrives.
 - [ ] Add an email channel for another address, confirm it, and send a test alert.
 - [ ] Create a status page and open it in a private window.
+- [ ] Custom domain (Pro account): point a `CNAME` for a test name at `YOUR_DOMAIN`, save it on a
+      published status page, then open `https://` and that name. The page shows after a few seconds
+      (the first visit gets its certificate), and `https://` plus that name and `/login` goes back
+      to the page instead of the sign-in.
 - [ ] The browser console shows no Content Security Policy errors on any of these pages.
 - [ ] `docker compose -f docker-compose.prod.yml ps` shows every service healthy.
 - [ ] `backup.sh now` succeeds and `restore.sh list` shows the files.
@@ -199,3 +203,33 @@ Rehearse a restore from time to time. A backup that has never been restored is o
       found, so a blocked address would only show up there.
 - [ ] Add the outside uptime monitor.
 - [ ] Restore a real backup once.
+
+## 9. Customers' own status page domains (Pro)
+
+A Pro customer can show a status page at a name of theirs, such as `status.example.com`. They add
+a `CNAME` record for it that points at `DOMAIN`. When they save the page, the API checks that the
+name resolves to an address `DOMAIN` has, and refuses it otherwise.
+
+How the server handles it:
+
+- Caddy has a second site that matches any other name and gets its certificate **on demand**, the
+  first time someone visits. Before it asks Let's Encrypt, it asks the API
+  (`/internal/custom-domain?domain=...`) whether the name belongs to a published page on the Pro
+  plan. Names that don't are refused, so nobody can use up your certificate limits with made-up names.
+- That address is outside `/api`, which is all Caddy forwards from the internet. Keep the API's
+  port closed to the outside, as it is in `docker-compose.prod.yml`, and don't forward `/internal`.
+- On a customer's domain only the status page is served. Every other address, such as `/login` or
+  `/app`, goes back to the page, and the only API reachable is the one that reads a public page.
+- Certificates are kept in the `caddy_data` volume and renew by themselves. Ports 80 and 443 must
+  stay open: Let's Encrypt validates through them.
+- A downgrade or unpublishing stops the domain at once for new certificates, and within 30 seconds
+  for the page itself.
+
+Limits to know:
+
+- Only names with at least three parts work, because a bare domain can't have a `CNAME`.
+- The check compares IP addresses, so a name behind a proxy that hides the address (Cloudflare's
+  orange cloud) is refused until the proxy is off.
+- DNS is checked only when a domain is saved. If a customer deletes their account or the domain
+  but leaves the `CNAME` in place, another Pro customer could later point that name at their own
+  page. A token the customer has to put in a `TXT` record would close this, and needs a DNS library.

@@ -51,18 +51,17 @@ builder.Services.AddSingleton<SchedulerHealth>();
 // Who to email if the scheduler stops. Optional.
 builder.Services.AddSingleton(new MonitoringOptions(builder.Configuration["Monitoring:AlertEmail"]));
 
-builder.Services.AddSingleton<IDomainEventPublisher, LoggingEventPublisher>();
-builder.Services.AddScoped<CheckResultProcessor>();
 builder.Services.AddScoped<CheckExecutor>();
 builder.Services.AddScoped<RollupJob>();
-builder.Services.AddScoped<AlertPlanner>();
 builder.Services.AddScoped<AlertDeliveryProcessor>();
+builder.Services.AddScoped<TelegramLinker>();
 
 builder.Services.AddHostedService<RollupService>();
 builder.Services.AddHostedService<SchedulerService>();
 builder.Services.AddHostedService<CheckConsumerService>();
 builder.Services.AddHostedService<SchedulerWatchdog>();
 builder.Services.AddHostedService<AlertDispatcherService>();
+builder.Services.AddHostedService<TelegramPollerService>();
 
 builder.Services.AddHealthChecks().AddCheck<SchedulerHealthCheck>("scheduler");
 

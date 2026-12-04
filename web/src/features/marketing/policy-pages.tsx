@@ -143,7 +143,8 @@ const privacySections: Section[] = [
             each check, with its status code, response time and any error; daily
             summaries; incidents; and a record of the alerts we sent. A keyword
             check reads a page to look for your words, but we don't save the
-            page.
+            page. When your job calls a heartbeat monitor's address, we record
+            the time. We don't read or keep anything the call sends.
           </li>
           <li>
             <strong>Billing:</strong> Paddle takes your payment. We don't
@@ -156,8 +157,9 @@ const privacySections: Section[] = [
             time, in memory, to limit repeated sign-ins and similar requests.
             Our record of requests holds the method, the path, the result and
             the time taken, but not your IP address or anything after a "?" in
-            the address. Error logs can sometimes include an email address or an
-            IP address. Our hosting company may keep its own network records.
+            the address. The secret part of a heartbeat monitor's address is
+            hidden in it. Error logs can sometimes include an email address or
+            an IP address. Our hosting company may keep its own network records.
           </li>
         </ul>
         <p>
@@ -248,7 +250,8 @@ const privacySections: Section[] = [
           <li>
             Services you connect, such as Slack, Discord, Microsoft Teams or
             your own webhook. Alerts sent there include the monitor's name, the
-            address it checks, what happened and when, and a link to PingWatch.
+            address it checks (or, for a heartbeat, how often a call is
+            expected), what happened and when, and a link to PingWatch.
           </li>
           <li>
             The sites and servers you monitor receive requests from us. Web
@@ -404,8 +407,9 @@ const termsSections: Section[] = [
       <>
         <p>
           PingWatch checks websites, APIs, page keywords, ports and SSL
-          certificates at the intervals your plan allows, sends the alerts you
-          set up, and hosts status pages.
+          certificates at the intervals your plan allows, notices when a
+          scheduled job stops calling it, sends the alerts you set up, and hosts
+          status pages.
         </p>
         <p>
           <strong>

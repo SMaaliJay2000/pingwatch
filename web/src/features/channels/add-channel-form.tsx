@@ -87,6 +87,10 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
     });
 
   const inPlan = usage.alertChannels.includes(type);
+  // Telegram is offered only where the server has a bot for it.
+  const offered = types.filter(
+    (value) => value !== "telegram" || usage.telegramBot,
+  );
 
   return (
     <Card>
@@ -118,7 +122,7 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                   },
                 })}
               >
-                {types.map((value) => (
+                {offered.map((value) => (
                   <NativeSelectOption key={value} value={value}>
                     {typeNames[value]}
                     {usage.alertChannels.includes(value)
@@ -151,6 +155,12 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                     />
                   )}
                 </FormField>
+              ) : type === "telegram" ? (
+                <p className="text-sm text-muted-foreground">
+                  There is nothing to enter. After you add the channel, press
+                  Connect on it and then Start in Telegram. It works for a chat
+                  with you or for a group.
+                </p>
               ) : (
                 <FormField
                   key="url"
@@ -201,18 +211,21 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                 <Button type="submit" disabled={add.isPending}>
                   {add.isPending ? "Adding…" : "Add channel"}
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={test.isPending || add.isPending}
-                  onClick={form.handleSubmit((values) => {
-                    add.reset();
-                    test.mutate(values);
-                  })}
-                >
-                  <SendIcon />
-                  {test.isPending ? "Sending…" : "Send test"}
-                </Button>
+                {/* A Telegram chat can't be tried until it has been linked. */}
+                {type !== "telegram" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={test.isPending || add.isPending}
+                    onClick={form.handleSubmit((values) => {
+                      add.reset();
+                      test.mutate(values);
+                    })}
+                  >
+                    <SendIcon />
+                    {test.isPending ? "Sending…" : "Send test"}
+                  </Button>
+                )}
               </div>
               <TestOutcome
                 result={tested ? test.data : undefined}
@@ -223,6 +236,7 @@ export function AddChannelForm({ usage }: { usage: Usage }) {
                 <p role="status" className="text-sm text-muted-foreground">
                   Channel added. New monitors use it. To use it on a monitor you
                   already have, edit that monitor.
+                  {type === "telegram" && " Now press Connect on it."}
                 </p>
               )}
             </>

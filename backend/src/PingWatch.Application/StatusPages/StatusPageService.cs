@@ -28,17 +28,20 @@ public interface IStatusPageStore
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// False, with nothing saved, when another page has the slug. The database decides,
-    /// so no query ever has to look into other accounts.
+    /// Null when saved. Otherwise nothing is saved, and the result names the property another page
+    /// already has: "Slug" or "CustomDomain". The database decides, so no query ever has to look
+    /// into other accounts.
     /// </summary>
-    Task<bool> TrySaveAsync(CancellationToken cancellationToken);
+    Task<string?> TrySaveAsync(CancellationToken cancellationToken);
 }
 
 public sealed class StatusPageService(
     IStatusPageStore pages,
     IMonitorStore monitors,
     IAccountReader accounts,
-    ITenantContext tenant)
+    ITenantContext tenant,
+    ICustomDomainDns dns,
+    CustomDomainOptions domains)
 {
     public async Task<IReadOnlyList<StatusPageResponse>> ListAsync(CancellationToken cancellationToken)
     {
@@ -65,6 +68,9 @@ public sealed class StatusPageService(
             ?? throw new InvalidOperationException("There is no current account.");
         var limits = Plans.For(account.Plan);
 
+        // Before the lock: it looks the name up in DNS, which can take a few seconds.
+        var domain = await ResolveDomainAsync(request.CustomDomain, null, cancellationToken);
+
         return await monitors.WithAccountLockAsync(
             async () =>
             {
@@ -80,6 +86,7 @@ public sealed class StatusPageService(
 
                 var page = new StatusPage { AccountId = accountId, Slug = "", Title = "" };
                 Apply(page, request);
+                page.CustomDomain = domain;
                 page.IsPublic = request.IsPublic ?? true;
                 pages.Add(page);
                 await pages.SetMonitorsAsync(page, items, cancellationToken);
@@ -102,6 +109,8 @@ public sealed class StatusPageService(
             return null;
         }
 
+        var domain = await ResolveDomainAsync(request.CustomDomain, page.CustomDomain, cancellationToken);
+
         if (request.Monitors is not null)
         {
             await RequireOwnMonitorsAsync(request.Monitors, cancellationToken);
@@ -109,6 +118,7 @@ public sealed class StatusPageService(
         }
 
         Apply(page, request);
+        page.CustomDomain = domain;
         page.IsPublic = request.IsPublic ?? page.IsPublic;
         await SaveAsync(cancellationToken);
 
@@ -131,10 +141,58 @@ public sealed class StatusPageService(
 
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
-        if (!await pages.TrySaveAsync(cancellationToken))
+        if (await pages.TrySaveAsync(cancellationToken) is { } taken)
         {
-            throw Invalid("Slug", "That address is already taken. Choose another.");
+            throw taken == nameof(StatusPage.CustomDomain)
+                ? Invalid(taken, "Another status page already uses that domain.")
+                : Invalid(taken, "That address is already taken. Choose another.");
         }
+    }
+
+    /// <summary>
+    /// The domain to store. A new one needs the Pro plan and a DNS record that already leads here,
+    /// which also shows that its owner set it up. One that is left as it was needs nothing, so a
+    /// page keeps its domain, and can be edited, after a downgrade.
+    /// </summary>
+    private async Task<string?> ResolveDomainAsync(
+        string? requested, string? current, CancellationToken cancellationToken)
+    {
+        if (requested is null)
+        {
+            return current;
+        }
+
+        if (requested.Length == 0)
+        {
+            return null;
+        }
+
+        if (requested == current)
+        {
+            return current;
+        }
+
+        var account = await accounts.GetCurrentAsync(cancellationToken)
+            ?? throw new InvalidOperationException("There is no current account.");
+        if (!Plans.For(account.Plan).AllowsCustomDomain)
+        {
+            throw new PlanLimitException("Your own domain is part of the Pro plan.");
+        }
+
+        if (CustomDomains.IsOwn(requested, domains.AppHost))
+        {
+            throw Invalid(nameof(StatusPage.CustomDomain), "That is PingWatch's own address. Use a domain of yours.");
+        }
+
+        if (!await dns.PointsHereAsync(requested, cancellationToken))
+        {
+            throw Invalid(
+                nameof(StatusPage.CustomDomain),
+                $"{requested} doesn't lead to PingWatch yet. At your DNS provider, add a CNAME record for it "
+                + $"that points to {domains.AppHost}. It can take a few minutes to take effect. Then save again.");
+        }
+
+        return requested;
     }
 
     private async Task<StatusPageResponse> ToResponseAsync(StatusPage page, CancellationToken cancellationToken)
@@ -144,7 +202,7 @@ public sealed class StatusPageService(
     }
 
     private static StatusPageResponse ToResponse(StatusPage page, IReadOnlyList<StatusPageMonitorItem> items) =>
-        new(page.Id, page.Slug, page.Title, page.LogoUrl, page.IsPublic, items);
+        new(page.Id, page.Slug, page.Title, page.LogoUrl, page.IsPublic, items, page.CustomDomain);
 
     // The request is already normalized and validated.
     private static void Apply(StatusPage page, StatusPageRequest request)
@@ -159,6 +217,7 @@ public sealed class StatusPageService(
         Slug = request.Slug?.Trim().ToLowerInvariant(),
         Title = request.Title?.Trim(),
         LogoUrl = Blank(request.LogoUrl),
+        CustomDomain = request.CustomDomain is null ? null : CustomDomains.Normalize(request.CustomDomain),
         Monitors = request.Monitors is null
             ? null
             : [.. request.Monitors.Select(i => i is null ? i! : i with { DisplayName = Blank(i.DisplayName) })],

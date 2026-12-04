@@ -125,6 +125,33 @@ public class MonitorReportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Stats_1h_groups_raw_results_into_one_minute_buckets()
+    {
+        var user = await factory.NewUserAsync();
+        var id = await user.CreateMonitorAsync();
+        // Start of a minute, about ten minutes ago.
+        var now = DateTimeOffset.UtcNow;
+        var bucket = new DateTimeOffset(now.Ticks - now.Ticks % TimeSpan.FromMinutes(1).Ticks, TimeSpan.Zero)
+            .AddMinutes(-10);
+        await factory.SeedAsync(
+            user.Result(id, bucket.AddSeconds(5), isUp: true, responseMs: 100),
+            user.Result(id, bucket.AddSeconds(35), isUp: true, responseMs: 200),
+            user.Result(id, bucket.AddMinutes(3), isUp: true, responseMs: 300),
+            // Older than an hour: not in this range.
+            user.Result(id, now.AddMinutes(-90), isUp: false));
+
+        var stats = await user.Client.GetJsonAsync($"/api/v1/monitors/{id}/stats?range=1h");
+
+        stats.String("range").Should().Be("1h");
+        stats.Int("checks").Should().Be(3);
+        stats.Int("failures").Should().Be(0);
+        var series = stats.Array("series");
+        series.Select(p => p.GetProperty("at").GetDateTimeOffset()).Should().Equal(bucket, bucket.AddMinutes(3));
+        series[0].Int("checks").Should().Be(2);
+        series[0].Int("avgMs").Should().Be(150);
+    }
+
+    [Fact]
     public async Task Stats_7d_uses_raw_results_in_hourly_buckets()
     {
         var user = await factory.NewUserAsync();

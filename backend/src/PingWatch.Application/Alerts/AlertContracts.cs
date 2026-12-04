@@ -3,7 +3,15 @@ using PingWatch.Domain;
 namespace PingWatch.Application.Alerts;
 
 /// <summary>What alert_channels.config_json holds, before encryption. Each type uses some of it.</summary>
-public sealed record ChannelConfig(string? Email = null, string? Url = null, string? Secret = null);
+public sealed record ChannelConfig(
+    string? Email = null,
+    string? Url = null,
+    string? Secret = null,
+    // Telegram: the chat alerts go to, and the one-time code that links it. The code is cleared once used.
+    long? ChatId = null,
+    string? ChatName = null,
+    string? LinkSecret = null,
+    DateTimeOffset? LinkExpiresAt = null);
 
 public enum AlertEvent { Down, StillDown, Recovered, SslExpiring, Test }
 

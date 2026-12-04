@@ -1,12 +1,18 @@
 // The API's responses. Enums arrive as snake_case text.
 
-export type MonitorType = "http" | "keyword" | "tcp" | "ssl";
+export type MonitorType = "http" | "keyword" | "tcp" | "ssl" | "heartbeat";
 export type MonitorStatus = "pending" | "up" | "down" | "paused";
 export type CheckMethod = "get" | "head" | "post";
 export type KeywordMode = "contains" | "not_contains";
-export type ChannelType = "email" | "webhook" | "slack" | "discord" | "teams";
+export type ChannelType =
+  | "email"
+  | "webhook"
+  | "slack"
+  | "discord"
+  | "teams"
+  | "telegram";
 export type PlanTier = "free" | "starter" | "pro";
-export type StatsRange = "24h" | "7d" | "30d" | "90d";
+export type StatsRange = "1h" | "24h" | "7d" | "30d" | "90d";
 
 export type Monitor = {
   id: string;
@@ -28,6 +34,16 @@ export type Monitor = {
   channelIds: string[];
   /** Latest checks, oldest first. A failed check is null. */
   recentResponseMs: (number | null)[];
+  /** These three are null for every type but heartbeat. */
+  graceSec: number | null;
+  lastPingAt: string | null;
+  heartbeatToken: string | null;
+  /** "HH:mm" for a job that runs at set times, with the days (0 is Sunday) and the zone. */
+  scheduleTimes: string[] | null;
+  scheduleDays: number[] | null;
+  scheduleTimeZone: string | null;
+  /** When the next call is late, once the job is being waited for. */
+  pingDueAt: string | null;
 };
 
 export type Channel = {
@@ -38,6 +54,10 @@ export type Channel = {
   hasSecret: boolean;
   isVerified: boolean;
   sendReminders: boolean;
+  /** Telegram: the chat that is linked, and, while a link is open, where to press Start. */
+  chatName: string | null;
+  telegramLink: string | null;
+  telegramGroupLink: string | null;
 };
 
 export type Account = {
@@ -56,6 +76,10 @@ export type Usage = {
   minIntervalSec: number;
   retentionDays: number;
   alertChannels: string[];
+  /** The plan includes a status page domain of the customer's own. */
+  customDomain: boolean;
+  /** The bot's @name when Telegram is set up on the server, so it can be offered. */
+  telegramBot: string | null;
 };
 
 export type SubscriptionStatus =
@@ -133,6 +157,8 @@ export type StatusPage = {
   isPublic: boolean;
   /** In the order the page shows them. */
   monitors: StatusPageMonitor[];
+  /** A name of the customer's own that shows this page, once its DNS leads here. */
+  customDomain: string | null;
 };
 
 export type OverallStatus =

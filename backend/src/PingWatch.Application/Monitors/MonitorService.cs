@@ -1,4 +1,5 @@
 using FluentValidation;
+using FluentValidation.Results;
 using PingWatch.Application.Accounts;
 using PingWatch.Application.Alerts;
 using PingWatch.Domain;
@@ -62,6 +63,12 @@ public sealed class MonitorService(
 
                 var monitor = new UptimeMonitor { AccountId = accountId, Name = "" };
                 Apply(monitor, request);
+                // A job that runs at set times is waited for from the first slot, with no ping yet.
+                if (monitor.RunsAtSetTimes)
+                {
+                    monitor.ExpectPingAfter(DateTimeOffset.UtcNow);
+                }
+
                 monitors.Add(monitor);
                 await monitors.SetChannelsAsync(monitor, channelIds, cancellationToken);
                 await monitors.SaveAsync(cancellationToken);
@@ -83,6 +90,18 @@ public sealed class MonitorService(
             return null;
         }
 
+        // One is called by the job and the others call out, so their history and settings
+        // have nothing in common.
+        if ((monitor.Type == MonitorType.Heartbeat) != (request.Type == MonitorType.Heartbeat))
+        {
+            throw new ValidationException(
+            [
+                new ValidationFailure(
+                    nameof(MonitorRequest.Type),
+                    "A monitor can't be changed to or from a heartbeat. Create a new one instead."),
+            ]);
+        }
+
         if (request.ChannelIds is not null)
         {
             var channelIds = await channels.RequireOwnAsync(request.ChannelIds, cancellationToken);
@@ -90,9 +109,21 @@ public sealed class MonitorService(
         }
 
         var oldTarget = (monitor.Type, monitor.Url, monitor.Host, monitor.Port);
+        var oldSchedule = monitor.ScheduleKey();
         Apply(monitor, request);
 
-        if (monitor.Status != MonitorStatus.Paused)
+        if (monitor.Type == MonitorType.Heartbeat)
+        {
+            // The deadline moves only with the schedule: a rename must not take time from the job,
+            // or give it more.
+            if (monitor.Status != MonitorStatus.Paused && oldSchedule != monitor.ScheduleKey())
+            {
+                monitor.ExpectPingAfter(DateTimeOffset.UtcNow);
+                monitor.ConsecutiveFailures = 0;
+            }
+        }
+
+        else if (monitor.Status != MonitorStatus.Paused)
         {
             // A new target is checked right away; otherwise a shorter interval just pulls the next check in.
             var now = DateTimeOffset.UtcNow;
@@ -112,6 +143,24 @@ public sealed class MonitorService(
         }
 
         await monitors.SaveAsync(cancellationToken);
+        return await ToResponseAsync(monitor, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives a heartbeat monitor a new address; the old one stops working at once.
+    /// Null if there is no such heartbeat monitor.
+    /// </summary>
+    public async Task<MonitorResponse?> ReplaceHeartbeatTokenAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var monitor = await monitors.FindAsync(id, cancellationToken);
+        if (monitor is not { Type: MonitorType.Heartbeat })
+        {
+            return null;
+        }
+
+        monitor.HeartbeatToken = HeartbeatRules.NewToken();
+        await monitors.SaveAsync(cancellationToken);
+
         return await ToResponseAsync(monitor, cancellationToken);
     }
 
@@ -204,19 +253,24 @@ public sealed class MonitorService(
         m.Id, m.Name, m.Type, m.Url, m.Host, m.Port, m.Method, m.ExpectedStatus, m.Keyword, m.KeywordMode,
         m.TimeoutMs, m.IntervalSec, m.Status, m.LastCheckedAt, m.CreatedAt,
         last24Hours is null ? null : Uptime.Percent(last24Hours.Checks, last24Hours.Failures),
-        channelIds,
-        recentResponseMs);
+        channelIds, recentResponseMs, m.GraceSec, m.LastPingAt, m.HeartbeatToken,
+        m.ScheduleMinutes?.Select(HeartbeatSchedule.FormatTime).ToList(), m.ScheduleDays, m.ScheduleTimeZone,
+        m.Type == MonitorType.Heartbeat ? m.PingDeadline : null);
+
+    private static int ParseTime(string time) =>
+        HeartbeatSchedule.TryParseTime(time, out var minutes) ? minutes : throw new ArgumentException(time);
 
     // The request is already validated. Fields that don't belong to the type are cleared.
     private static void Apply(UptimeMonitor monitor, MonitorRequest request)
     {
         var type = request.Type!.Value;
         var usesUrl = type is MonitorType.Http or MonitorType.Keyword;
+        var isHeartbeat = type == MonitorType.Heartbeat;
 
         monitor.Name = request.Name!.Trim();
         monitor.Type = type;
         monitor.Url = usesUrl ? request.Url!.Trim() : null;
-        monitor.Host = usesUrl ? null : request.Host;
+        monitor.Host = usesUrl || isHeartbeat ? null : request.Host;
         monitor.Port = type switch
         {
             MonitorType.Tcp => request.Port,
@@ -229,6 +283,24 @@ public sealed class MonitorService(
         monitor.KeywordMode = type == MonitorType.Keyword ? request.KeywordMode ?? KeywordMode.Contains : null;
         monitor.TimeoutMs = request.TimeoutMs ?? (type == MonitorType.Tcp ? 5_000 : 10_000);
         // Certificates are checked daily by default.
-        monitor.IntervalSec = request.IntervalSec ?? (type == MonitorType.Ssl ? MonitorRules.MaxIntervalSec : 300);
+        monitor.IntervalSec = request.IntervalSec ?? type switch
+        {
+            MonitorType.Ssl => MonitorRules.MaxIntervalSec,
+            MonitorType.Heartbeat => HeartbeatRules.DefaultPeriodSec,
+            _ => 300,
+        };
+
+        // At set times, the interval isn't used for timing: it only spaces the repeats while a job stays late.
+        var atSetTimes = isHeartbeat && request.ScheduleTimes is not null;
+        monitor.ScheduleTimeZone = atSetTimes ? request.ScheduleTimeZone : null;
+        monitor.ScheduleDays = atSetTimes ? [.. (request.ScheduleDays ?? HeartbeatSchedule.EveryDay).Order()] : null;
+        monitor.ScheduleMinutes = atSetTimes ? [.. request.ScheduleTimes!.Select(ParseTime).Order()] : null;
+        if (!atSetTimes)
+        {
+            monitor.ExpectingSince = null;
+        }
+        monitor.GraceSec = isHeartbeat ? request.GraceSec ?? HeartbeatRules.DefaultGraceSec : null;
+        // Kept through edits: the user's job already has it.
+        monitor.HeartbeatToken = isHeartbeat ? monitor.HeartbeatToken ?? HeartbeatRules.NewToken() : null;
     }
 }

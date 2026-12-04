@@ -52,6 +52,11 @@ function StatusPageCard({ page }: { page: StatusPage }) {
             <p className="text-sm break-all text-muted-foreground">
               /s/{page.slug} · {count} {count === 1 ? "monitor" : "monitors"}
             </p>
+            {page.customDomain && (
+              <p className="text-sm break-all text-muted-foreground">
+                Also at {page.customDomain}
+              </p>
+            )}
           </div>
           <div className="flex w-full flex-wrap gap-2 border-t pt-3">
             {page.isPublic && (

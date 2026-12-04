@@ -43,6 +43,11 @@ public sealed class MonitorsController(MonitorService monitors, MonitorReportSer
     public async Task<ActionResult<MonitorResponse>> Resume(Guid id, CancellationToken cancellationToken) =>
         OrNotFound(await monitors.ResumeAsync(id, cancellationToken));
 
+    [HttpPost("{id:guid}/heartbeat-token")]
+    public async Task<ActionResult<MonitorResponse>> ReplaceHeartbeatToken(
+        Guid id, CancellationToken cancellationToken) =>
+        OrNotFound(await monitors.ReplaceHeartbeatTokenAsync(id, cancellationToken));
+
     [HttpGet("{id:guid}/results")]
     public async Task<ActionResult<PagedResponse<CheckResultResponse>>> Results(
         Guid id, [FromQuery] ResultsQuery query, CancellationToken cancellationToken) =>
